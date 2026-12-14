@@ -1,3 +1,19 @@
 "use client";
-import{ReportTabs}from"@/components/report-tabs";
-export default function AdminReportsPage(){return<section className="space-y-5"><header className="rounded-2xl page-hero p-6"><p className="text-xs font-semibold uppercase tracking-[.2em] text-violet-30/80">Management review</p><h1 className="mt-1 text-2xl font-bold">Report Review</h1><p className="mt-1 text-sm text-violet-30/80">The reports of Entry Clerks: the New Sales and Collections they encoded, by day, week, month or year. Choose the Entry Clerk and period; each clerk sees only their own reports.</p></header><ReportTabs review/></section>}
+
+import { ReportTabs } from "@/components/report-tabs";
+
+export default function AdminReportsPage() {
+  return (
+    <section className="space-y-5">
+      <header className="rounded-2xl page-hero p-6">
+        <p className="text-xs font-semibold uppercase tracking-[.2em] text-violet-30/80">Management review</p>
+        <h1 className="mt-1 text-2xl font-bold">Report Review</h1>
+        <p className="mt-1 text-sm text-violet-30/80">
+          The reports of Entry Clerks: the New Sales and Collections they encoded, by day, week, month or year. Choose
+          the Entry Clerk and period; each clerk sees only their own reports.
+        </p>
+      </header>
+      <ReportTabs review />
+    </section>
+  );
+}

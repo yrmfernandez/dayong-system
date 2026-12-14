@@ -1,11 +1,56 @@
 import {
-  Award, BadgeCheck, BarChart3, Building2, CalendarCheck, CalendarClock, ChartNoAxesColumnIncreasing, ClipboardCheck,
-  ClipboardList, CreditCard, FilePen, UserRoundCog, FileWarning, Database, FilePlus2, FileSearch, FileText, HandCoins, History,
-  LayoutDashboard, Banknote, Boxes, Columns3, Flower2, Megaphone, Siren, SearchCheck, UserMinus, Camera, PiggyBank, Receipt, ReceiptText, ScrollText, TriangleAlert, ShieldCheck, UserCog, Users, Wallet,
+  Award,
+  BadgeCheck,
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  CalendarClock,
+  ChartNoAxesColumnIncreasing,
+  ClipboardCheck,
+  ClipboardList,
+  CreditCard,
+  FilePen,
+  UserRoundCog,
+  FileWarning,
+  Database,
+  FilePlus2,
+  FileSearch,
+  FileText,
+  HandCoins,
+  History,
+  LayoutDashboard,
+  Banknote,
+  Boxes,
+  Columns3,
+  Flower2,
+  Megaphone,
+  Siren,
+  SearchCheck,
+  UserMinus,
+  Camera,
+  PiggyBank,
+  Receipt,
+  ReceiptText,
+  ScrollText,
+  TriangleAlert,
+  ShieldCheck,
+  UserCog,
+  Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
-import { canAccessPath, canMonitorFidelity, isAdministratorRole, isFinanceFamilyRole, keepsColumnar, keepsDeceasedRecords, keepsIncidentReports, keepsInventory, type AccessContext } from "@/lib/access-control";
+import {
+  canAccessPath,
+  canMonitorFidelity,
+  isAdministratorRole,
+  isFinanceFamilyRole,
+  keepsColumnar,
+  keepsDeceasedRecords,
+  keepsIncidentReports,
+  keepsInventory,
+  type AccessContext,
+} from "@/lib/access-control";
 
 export type NavItem = { name: string; href: string; icon: LucideIcon; children?: NavItem[] };
 export type NavSection = { title: string; items: NavItem[] };
@@ -83,13 +128,23 @@ const page = {
 /** The pages a System Update step can open: every page once, by name (lib/system-updates.ts). */
 export function navPageChoices() {
   const seen = new Set<string>();
-  return Object.values(page).filter((item) => !seen.has(item.href) && seen.add(item.href)).map((item) => ({ name: item.name, href: item.href }))
-    .concat([{ name: "Settings", href: "/settings" }]).sort((a, b) => a.name.localeCompare(b.name));
+  return Object.values(page)
+    .filter((item) => !seen.has(item.href) && seen.add(item.href))
+    .map((item) => ({ name: item.name, href: item.href }))
+    .concat([{ name: "Settings", href: "/settings" }])
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Personal self-service. MAS lists My Fidelity under My Portfolio instead.
-const myHr: NavSection = { title: "My HR", items: [page.attendance, page.leaveRequests, page.myFidelity, page.myNotices, page.updates] };
-const masHr: NavSection = { title: "My HR", items: [page.attendance, page.leaveRequests, page.myNotices, page.updates] };
+const myHr: NavSection = {
+  title: "My HR",
+  items: [page.attendance, page.leaveRequests, page.myFidelity, page.myNotices, page.updates],
+};
+
+const masHr: NavSection = {
+  title: "My HR",
+  items: [page.attendance, page.leaveRequests, page.myNotices, page.updates],
+};
 
 /**
  * Sidebar workspace per role. Sections follow each role's daily workflow:
@@ -99,12 +154,52 @@ const masHr: NavSection = { title: "My HR", items: [page.attendance, page.leaveR
 const workspaces: Record<string, NavSection[]> = {
   administrator: [
     { title: "Overview", items: [page.dashboard, page.todaysEntries, page.exceptions] },
-    { title: "Operations", items: [page.clearing, page.newSales, page.masSales, page.collections, page.masCollections, page.myEntries, page.remittances, page.mam] },
-    { title: "Finance", items: [page.cash, page.expenses, page.payables, page.commissions, page.payroll, page.fidelity] },
-    { title: "Reports", items: [page.reports, page.columnar, page.companyReports, page.masReport, page.soa, page.dailyAudit, page.userReports] },
+    {
+      title: "Operations",
+      items: [
+        page.clearing,
+        page.newSales,
+        page.masSales,
+        page.collections,
+        page.masCollections,
+        page.myEntries,
+        page.remittances,
+        page.mam,
+      ],
+    },
+    {
+      title: "Finance",
+      items: [page.cash, page.expenses, page.payables, page.commissions, page.payroll, page.fidelity],
+    },
+    {
+      title: "Reports",
+      items: [
+        page.reports,
+        page.columnar,
+        page.companyReports,
+        page.masReport,
+        page.soa,
+        page.dailyAudit,
+        page.userReports,
+      ],
+    },
     { title: "People", items: [page.employees, page.attendanceReview, page.attendanceTracking, page.leaveApprovals] },
-    { title: "Master Data", items: [page.members, page.searchRecords, page.dropouts, page.fullyPaid, page.deceased, page.programs, page.branches] },
-    { title: "Administration", items: [page.userAccounts, page.roles, page.auditLog, page.entryCorrections, page.memberCorrections] },
+    {
+      title: "Master Data",
+      items: [
+        page.members,
+        page.searchRecords,
+        page.dropouts,
+        page.fullyPaid,
+        page.deceased,
+        page.programs,
+        page.branches,
+      ],
+    },
+    {
+      title: "Administration",
+      items: [page.userAccounts, page.roles, page.auditLog, page.entryCorrections, page.memberCorrections],
+    },
     { title: "Inventory", items: [page.inventory] },
     { title: "Incidents", items: [page.incidents] },
     myHr,
@@ -120,7 +215,10 @@ const workspaces: Record<string, NavSection[]> = {
     { title: "Overview", items: [page.dashboard] },
     { title: "Cash", items: [page.clearing, page.remittances, page.cash] },
     { title: "Payables", items: [page.payroll, page.commissions, page.expenses, page.payables] },
-    { title: "Monitoring", items: [page.mam, page.columnar, page.fidelity, page.dailyAudit, page.attendanceTracking, page.auditLog] },
+    {
+      title: "Monitoring",
+      items: [page.mam, page.columnar, page.fidelity, page.dailyAudit, page.attendanceTracking, page.auditLog],
+    },
     { title: "Directory", items: [page.members, page.searchRecords, page.fullyPaid, page.deceased, page.programs] },
     { title: "Inventory", items: [page.inventory] },
     { title: "Incidents", items: [page.incidents] },
@@ -151,7 +249,17 @@ const workspaces: Record<string, NavSection[]> = {
     { title: "System", items: [{ ...page.dashboard, name: "System Health" }, page.updates] },
     { title: "Access Control", items: [page.userAccounts, page.roles, page.employees] },
     { title: "Configuration", items: [page.branches, page.programs, page.masterData] },
-    { title: "Monitoring", items: [page.auditLog, page.entryCorrections, page.memberCorrections, page.dropouts, page.searchRecords, page.fullyPaid] },
+    {
+      title: "Monitoring",
+      items: [
+        page.auditLog,
+        page.entryCorrections,
+        page.memberCorrections,
+        page.dropouts,
+        page.searchRecords,
+        page.fullyPaid,
+      ],
+    },
     { title: "Incidents", items: [page.incidents] },
     { ...myHr, items: myHr.items.filter((item) => item.href !== "/updates") },
   ],
@@ -162,6 +270,7 @@ const workspaces: Record<string, NavSection[]> = {
     masHr,
   ],
 };
+
 // MAS-Officer (owner, November 16, 2026): the MAS workspace, with the report of their branch's MAS.
 workspaces["mas officer"] = [
   ...workspaces.mas.slice(0, 2),
@@ -170,14 +279,19 @@ workspaces["mas officer"] = [
 ];
 
 const roleAliases: Record<string, string> = {
-  administrator: "administrator", admin: "administrator",
-  ceo: "executive", president: "executive",
+  administrator: "administrator",
+  admin: "administrator",
+  ceo: "executive",
+  president: "executive",
   finance: "finance",
   "entry clerk": "entry clerk",
-  "hr officer": "hr", hr: "hr",
-  "it clerk": "it", it: "it",
+  "hr officer": "hr",
+  hr: "hr",
+  "it clerk": "it",
+  it: "it",
   mas: "mas",
-  "mas-officer": "mas officer", "mas officer": "mas officer",
+  "mas-officer": "mas officer",
+  "mas officer": "mas officer",
 };
 
 export const normalizeRole = (role: string) => role.trim().toLowerCase();
@@ -193,14 +307,21 @@ export function workspaceFor(role: string) {
   return knownWorkspace(role) ?? workspaces.mas;
 }
 
-export const routeMatches = (pathname: string, href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+export const routeMatches = (pathname: string, href: string) =>
+  pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
 // Reversed so the first (generic) label wins where two entries share a route, e.g. Members / My Members.
-const pagesByHref = new Map<string, NavItem>(Object.values(page).reverse().map((item) => [item.href, item]));
+const pagesByHref = new Map<string, NavItem>(
+  Object.values(page)
+    .reverse()
+    .map((item) => [item.href, item]),
+);
 
 // The administrator workspace lists every page, so its sections say where each page belongs.
 const adminSections = workspaces.administrator;
-const adminSectionOf = (href: string) => adminSections.find((section) => section.items.some((item) => item.href === href));
+
+const adminSectionOf = (href: string) =>
+  adminSections.find((section) => section.items.some((item) => item.href === href));
 
 /**
  * Places a page granted outside the role's usual workspace where it belongs: in the role's section that already holds
@@ -211,9 +332,16 @@ function placeGrantedPage(sections: NavSection[], item: NavItem) {
   const home = adminSectionOf(item.href);
   const related = new Set(home?.items.map((sibling) => sibling.href) ?? []);
   const title = home?.title ?? "More";
-  const target = sections.find((section) => section.items.some((existing) => related.has(existing.href)))
-    ?? sections.find((section) => section.title === title);
-  if (target) { target.items.push(item); return; }
+
+  const target =
+    sections.find((section) => section.items.some((existing) => related.has(existing.href))) ??
+    sections.find((section) => section.title === title);
+
+  if (target) {
+    target.items.push(item);
+    return;
+  }
+
   const personal = sections.findIndex((section) => section.title === "My HR");
   sections.splice(personal >= 0 && title !== "My HR" ? personal : sections.length, 0, { title, items: [item] });
 }
@@ -225,26 +353,48 @@ function placeGrantedPage(sections: NavSection[], item: NavItem) {
  */
 export function visibleNavigation(role: string, access: AccessContext): NavSection[] {
   const configured = isAdministratorRole(role) ? undefined : access.rolePages?.[normalizeRole(role)];
+
   // Inventory stays for Entry Clerks, Finance and Administrators even when their pages were configured before it existed.
   // My Notices always shows (November 28, 2026): every employee may open their own Notices to Explain (alwaysAllowed in
   // lib/access-control.ts), but roles whose pages were saved in Roles without it ticked (Entry Clerk, Finance, MAS and
   // most others on production) lost it from the sidebar.
-  const inRole = (href: string) => !configured || href === "/" || href === "/updates" || href === "/my-notices" || (href === "/inventory" && keepsInventory(access)) || (href === "/deceased-members" && keepsDeceasedRecords(access)) || (href === "/incident-reports" && keepsIncidentReports(access)) || (href === "/columnar" && keepsColumnar(access)) || configured.some((route) => routeMatches(href, route));
+  const inRole = (href: string) =>
+    !configured ||
+    href === "/" ||
+    href === "/updates" ||
+    href === "/my-notices" ||
+    (href === "/inventory" && keepsInventory(access)) ||
+    (href === "/deceased-members" && keepsDeceasedRecords(access)) ||
+    (href === "/incident-reports" && keepsIncidentReports(access)) ||
+    (href === "/columnar" && keepsColumnar(access)) ||
+    configured.some((route) => routeMatches(href, route));
+
   // Fidelity (everyone's) only for those who monitor it: for the rest, the Fidelity page every employee has by default
   // only opens My Fidelity, so a Fidelity item in their menu led there (November 24, 2026).
-  const allowed = (item: NavItem) => canAccessPath(access, item.href) && inRole(item.href) && (item.href !== "/fidelity" || canMonitorFidelity(access));
+  const allowed = (item: NavItem) =>
+    canAccessPath(access, item.href) && inRole(item.href) && (item.href !== "/fidelity" || canMonitorFidelity(access));
+
   // A custom role with its pages ticked in Roles (e.g. an auditor role) gets them grouped as in the administrator
   // workspace, not squeezed into the MAS layout (owner, October 15, 2026).
   const base = knownWorkspace(role) ?? (configured ? adminSections : workspaces.mas);
+
   const sections = base
     .map((section) => ({
       ...section,
-      items: section.items.filter(allowed).map((item) => item.children ? { ...item, children: item.children.filter(allowed) } : item),
+      items: section.items
+        .filter(allowed)
+        .map((item) => (item.children ? { ...item, children: item.children.filter(allowed) } : item)),
     }))
     .filter((section) => section.items.length);
+
   if (!configured) return sections;
   const shown = new Set(sections.flatMap((section) => section.items.map((item) => item.href)));
-  const extra = configured.filter((href) => !shown.has(href) && href !== "/settings").map((href) => pagesByHref.get(href)).filter((item): item is NavItem => Boolean(item) && allowed(item!));
+
+  const extra = configured
+    .filter((href) => !shown.has(href) && href !== "/settings")
+    .map((href) => pagesByHref.get(href))
+    .filter((item): item is NavItem => Boolean(item) && allowed(item!));
+
   const placed = sections.map((section) => ({ ...section, items: [...section.items] }));
   for (const item of extra) placeGrantedPage(placed, item);
   return placed;
@@ -254,6 +404,7 @@ export function visibleNavigation(role: string, access: AccessContext): NavSecti
 export function locatePage(pathname: string, sections: NavSection[]) {
   if (pathname === "/settings") return { section: "Account", title: "Settings" };
   const active = activeHref(pathname, sections);
+
   for (const section of sections) {
     for (const item of section.items) {
       const child = item.children?.find((entry) => entry.href === active);
@@ -261,13 +412,19 @@ export function locatePage(pathname: string, sections: NavSection[]) {
       if (item.href === active) return { section: section.title, title: item.name };
     }
   }
+
   return { section: "Dayong", title: "Workspace" };
 }
 
 /** The most specific nav href for this path, so /fidelity/me highlights My Fidelity, not Fidelity. */
 export function activeHref(pathname: string, sections: NavSection[]) {
-  const hrefs = sections.flatMap((section) => section.items.flatMap((item) => [item.href, ...(item.children ?? []).map((child) => child.href)]));
-  return hrefs
-    .filter((href) => href === "/" ? pathname === "/" : routeMatches(pathname, href))
-    .sort((a, b) => b.length - a.length)[0] ?? "";
+  const hrefs = sections.flatMap((section) =>
+    section.items.flatMap((item) => [item.href, ...(item.children ?? []).map((child) => child.href)]),
+  );
+
+  return (
+    hrefs
+      .filter((href) => (href === "/" ? pathname === "/" : routeMatches(pathname, href)))
+      .sort((a, b) => b.length - a.length)[0] ?? ""
+  );
 }

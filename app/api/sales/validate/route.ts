@@ -17,13 +17,12 @@ type ValidationBatchPayload = {
   sales: SaleValidationPayload[];
 };
 
-export async function POST(
-  request: Request,
-) {
-  if (!(await userWithPageAccess("/new-sales"))) return NextResponse.json({ success: false, message: "You do not have access to New Sales." }, { status: 403 });
+export async function POST(request: Request) {
+  if (!(await userWithPageAccess("/new-sales")))
+    return NextResponse.json({ success: false, message: "You do not have access to New Sales." }, { status: 403 });
+
   try {
-    const body =
-      (await request.json()) as ValidationBatchPayload;
+    const body = (await request.json()) as ValidationBatchPayload;
 
     if (!body.branch) {
       return NextResponse.json(
@@ -39,8 +38,7 @@ export async function POST(
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Marketing Account Staff is required.",
+          message: "Marketing Account Staff is required.",
         },
         { status: 400 },
       );
@@ -50,41 +48,30 @@ export async function POST(
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Date Remitted is required.",
+          message: "Date Remitted is required.",
         },
         { status: 400 },
       );
     }
 
-    if (
-      !Array.isArray(body.sales) ||
-      body.sales.length === 0
-    ) {
+    if (!Array.isArray(body.sales) || body.sales.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "At least one sale is required.",
+          message: "At least one sale is required.",
         },
         { status: 400 },
       );
     }
 
-    for (
-      let index = 0;
-      index < body.sales.length;
-      index++
-    ) {
+    for (let index = 0; index < body.sales.length; index++) {
       const sale = body.sales[index];
 
       if (!sale.programId) {
         return NextResponse.json(
           {
             success: false,
-            message: `Sale #${
-              index + 1
-            }: Program is required.`,
+            message: `Sale #${index + 1}: Program is required.`,
           },
           { status: 400 },
         );
@@ -103,38 +90,25 @@ export async function POST(
         return NextResponse.json(
           {
             success: false,
-            message: `Sale #${
-              index + 1
-            }: Existing member number is missing.`,
+            message: `Sale #${index + 1}: Existing member number is missing.`,
           },
           { status: 400 },
         );
       }
 
-      const member =
-        await findMemberByNumber(
-          sale.memberNumber,
-        );
+      const member = await findMemberByNumber(sale.memberNumber);
 
       if (!member) {
         return NextResponse.json(
           {
             success: false,
-            message: `Sale #${
-              index + 1
-            }: Member ${
-              sale.memberNumber
-            } could not be found.`,
+            message: `Sale #${index + 1}: Member ${sale.memberNumber} could not be found.`,
           },
           { status: 400 },
         );
       }
 
-      const enrollment =
-        await findMemberProgramEnrollment(
-          member.memberId,
-          sale.programId,
-        );
+      const enrollment = await findMemberProgramEnrollment(member.memberId, sale.programId);
 
       if (enrollment) {
         return NextResponse.json(
@@ -157,28 +131,20 @@ export async function POST(
      */
     const batchKeys = new Set<string>();
 
-    for (
-      let index = 0;
-      index < body.sales.length;
-      index++
-    ) {
+    for (let index = 0; index < body.sales.length; index++) {
       const sale = body.sales[index];
 
       if (!sale.existingMember) {
         continue;
       }
 
-      const member =
-        await findMemberByNumber(
-          sale.memberNumber,
-        );
+      const member = await findMemberByNumber(sale.memberNumber);
 
       if (!member) {
         continue;
       }
 
-      const key =
-        `${member.memberId}::${sale.programId}`;
+      const key = `${member.memberId}::${sale.programId}`;
 
       if (batchKeys.has(key)) {
         return NextResponse.json(
@@ -186,8 +152,7 @@ export async function POST(
             success: false,
             duplicate: true,
             saleIndex: index,
-            message:
-              `Sale #${index + 1}: The same member and program appear more than once in this batch.`,
+            message: `Sale #${index + 1}: The same member and program appear more than once in this batch.`,
           },
           { status: 409 },
         );
@@ -198,19 +163,12 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message:
-        "All sales passed validation.",
+      message: "All sales passed validation.",
     });
   } catch (error: unknown) {
-    console.error(
-      "Sales validation error:",
-      error,
-    );
+    console.error("Sales validation error:", error);
 
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unable to validate new sales.";
+    const message = error instanceof Error ? error.message : "Unable to validate new sales.";
 
     return NextResponse.json(
       {

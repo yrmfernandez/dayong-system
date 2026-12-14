@@ -2,7 +2,12 @@
 // October 24, 2026). The database stores times in UTC, so a time saved between midnight and 8:00 AM in Manila is still
 // on the day before in UTC; cutting the first 10 characters of such a time gives the wrong day. Safe on the client too.
 
-const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });
+const manilaDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Manila",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 /** Today's date in Manila, as YYYY-MM-DD. The one copy: pages and lib import it rather than writing their own. */
 export function manilaToday(now = new Date()) {
@@ -35,7 +40,14 @@ export function manilaDateOf(value: string | Date | null | undefined) {
   const stamp = String(value ?? "").trim();
   const zoned = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}(?::?\d{2})?)$/i.exec(stamp);
   if (!zoned) return stamp.slice(0, 10);
-  const zone = zoned[3].toUpperCase() === "Z" ? "Z" : zoned[3].length === 3 ? `${zoned[3]}:00` : zoned[3].replace(/^([+-]\d{2})(\d{2})$/, "$1:$2");
+
+  const zone =
+    zoned[3].toUpperCase() === "Z"
+      ? "Z"
+      : zoned[3].length === 3
+        ? `${zoned[3]}:00`
+        : zoned[3].replace(/^([+-]\d{2})(\d{2})$/, "$1:$2");
+
   const parsed = new Date(`${zoned[1]}T${zoned[2]}${zone}`);
   return Number.isNaN(parsed.getTime()) ? stamp.slice(0, 10) : manilaDay.format(parsed);
 }

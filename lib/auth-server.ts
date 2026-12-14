@@ -1,13 +1,16 @@
 import { cookies } from "next/headers";
 
-import { canAccessPath, canManageAccountsFor, canManageConfigurationFor, canManageEmployeesFor, type AccessContext } from "@/lib/access-control";
+import {
+  canAccessPath,
+  canManageAccountsFor,
+  canManageConfigurationFor,
+  canManageEmployeesFor,
+  type AccessContext,
+} from "@/lib/access-control";
+
 import { ACTIVE_ROLE_COOKIE } from "@/lib/ui-preferences";
 import { sessionForWorkspace } from "@/lib/workspace-session";
-import {
-  SESSION_COOKIE,
-  type SessionUser,
-  verifySessionToken,
-} from "@/lib/auth";
+import { SESSION_COOKIE, type SessionUser, verifySessionToken } from "@/lib/auth";
 
 /**
  * The signed-in user as the workspace chosen in the sidebar sees it (lib/workspace-session.ts): every page and API
@@ -33,9 +36,20 @@ export async function userWithPageAccess(...paths: string[]) {
   return user && paths.some((path) => canAccessPath(user, path)) ? user : null;
 }
 
-export async function canManageAccounts() { const user = await getSessionUser(); return Boolean(user && canManageAccountsFor(user)); }
-export async function canManageEmployees() { const user = await getSessionUser(); return Boolean(user && canManageEmployeesFor(user)); }
-export async function canManageConfiguration() { const user = await getSessionUser(); return Boolean(user && canManageConfigurationFor(user)); }
+export async function canManageAccounts() {
+  const user = await getSessionUser();
+  return Boolean(user && canManageAccountsFor(user));
+}
+
+export async function canManageEmployees() {
+  const user = await getSessionUser();
+  return Boolean(user && canManageEmployeesFor(user));
+}
+
+export async function canManageConfiguration() {
+  const user = await getSessionUser();
+  return Boolean(user && canManageConfigurationFor(user));
+}
 
 export async function canManageUsers() {
   const user = await getSessionUser();

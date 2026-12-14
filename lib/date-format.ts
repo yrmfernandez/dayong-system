@@ -7,13 +7,34 @@
 // No imports, so plain Node tests can load it (scripts/test-date-format.mjs).
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });
-const timeParts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", hour12: true });
 
-const asText = (value: unknown) => value instanceof Date ? value.toISOString() : String(value ?? "").trim();
-const isZoned = (text: string) => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text) && /(Z|[+-]\d{2}(:?\d{2})?)$/i.test(text);
+const manilaDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Manila",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const timeParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+const asText = (value: unknown) => (value instanceof Date ? value.toISOString() : String(value ?? "").trim());
+
+const isZoned = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text) && /(Z|[+-]\d{2}(:?\d{2})?)$/i.test(text);
+
 /** A stored time with its zone ("…Z", "… +00", "+08:00") as a Date. */
-const zonedTime = (text: string) => new Date(text.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+const zonedTime = (text: string) =>
+  new Date(
+    text
+      .replace(" ", "T")
+      .replace(/([+-]\d{2})$/, "$1:00")
+      .replace(/([+-]\d{2})(\d{2})$/, "$1:$2"),
+  );
 
 /** "2026-10-27" or a stored time → "Oct 27, 2026" (a time counts on its Manila date). Not a date: returned as it was. */
 export function formatDate(value: unknown) {
@@ -28,15 +49,19 @@ export function formatDate(value: unknown) {
 /** A stored time → "Oct 27, 2026 3:05 PM" in Manila; "2026-10-27 15:05" (already Manila) the same; a plain date → its date. */
 export function formatDateTime(value: unknown) {
   const text = asText(value);
+
   if (isZoned(text)) {
     const at = zonedTime(text);
     if (!Number.isNaN(at.getTime())) return `${formatDate(text)} ${timeParts.format(at)}`;
   }
+
   const local = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/.exec(text);
+
   if (local) {
     const hours = Number(local[2]);
     return `${formatDate(local[1])} ${hours % 12 || 12}:${local[3]} ${hours < 12 ? "AM" : "PM"}`;
   }
+
   return formatDate(text);
 }
 
@@ -49,6 +74,8 @@ export function formatMonth(value: unknown) {
 
 /** "Oct 4–Oct 10, 2026" style range for two dates; one date when they are the same. */
 export function formatRange(from: unknown, to: unknown) {
-  const a = formatDate(from), b = formatDate(to);
+  const a = formatDate(from),
+    b = formatDate(to);
+
   return !asText(to) || a === b ? a : `${a} – ${b}`;
 }

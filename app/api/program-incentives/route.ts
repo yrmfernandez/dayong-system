@@ -2,40 +2,27 @@ import { canManageConfiguration } from "@/lib/auth-server";
 import { withEncoder } from "@/lib/encoder-context";
 import { NextResponse } from "next/server";
 
-import {
-  addProgramIncentive,
-  getProgramIncentives,
-} from "@/lib/google-sheets-data";
+import { addProgramIncentive, getProgramIncentives } from "@/lib/google-sheets-data";
 
-export async function GET(
-  request: Request,
-) {
+export async function GET(request: Request) {
   try {
-    const { searchParams } =
-      new URL(request.url);
+    const { searchParams } = new URL(request.url);
 
-    const programId =
-      searchParams.get("programId") ??
-      undefined;
+    const programId = searchParams.get("programId") ?? undefined;
 
-    const incentives =
-      await getProgramIncentives(programId);
+    const incentives = await getProgramIncentives(programId);
 
     return NextResponse.json({
       success: true,
       incentives,
     });
   } catch (error) {
-    console.error(
-      "Get program incentives error:",
-      error,
-    );
+    console.error("Get program incentives error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message:
-          "Unable to load program incentives.",
+        message: "Unable to load program incentives.",
       },
       {
         status: 500,
@@ -44,31 +31,24 @@ export async function GET(
   }
 }
 
-export const POST = withEncoder(async function POST(
-  request: Request,
-) {
+export const POST = withEncoder(async function POST(request: Request) {
   // Incentive tiers drive commission and remittance math, so only program managers may change them.
-  if (!(await canManageConfiguration())) return NextResponse.json({ success: false, message: "You are not allowed to change program incentives." }, { status: 403 });
+  if (!(await canManageConfiguration()))
+    return NextResponse.json(
+      { success: false, message: "You are not allowed to change program incentives." },
+      { status: 403 },
+    );
+
   try {
     const body = await request.json();
 
-    const {
-      id,
-      programId,
-      role,
-      fromMonth,
-      toMonth,
-      incentiveType,
-      markUp,
-      incentiveAmount,
-    } = body;
+    const { id, programId, role, fromMonth, toMonth, incentiveType, markUp, incentiveAmount } = body;
 
     if (!id) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Incentive ID is required.",
+          message: "Incentive ID is required.",
         },
         {
           status: 400,
@@ -80,8 +60,7 @@ export const POST = withEncoder(async function POST(
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Program ID is required.",
+          message: "Program ID is required.",
         },
         {
           status: 400,
@@ -89,15 +68,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      role !== "MAS" &&
-      role !== "Collector"
-    ) {
+    if (role !== "MAS" && role !== "Collector") {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Role must be MAS or Collector.",
+          message: "Role must be MAS or Collector.",
         },
         {
           status: 400,
@@ -105,15 +80,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      typeof fromMonth !== "number" ||
-      fromMonth < 1
-    ) {
+    if (typeof fromMonth !== "number" || fromMonth < 1) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "From Month must be at least 1.",
+          message: "From Month must be at least 1.",
         },
         {
           status: 400,
@@ -121,15 +92,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      typeof toMonth !== "number" ||
-      toMonth < fromMonth
-    ) {
+    if (typeof toMonth !== "number" || toMonth < fromMonth) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "To Month cannot be less than From Month.",
+          message: "To Month cannot be less than From Month.",
         },
         {
           status: 400,
@@ -137,15 +104,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      incentiveType !== "fixed" &&
-      incentiveType !== "percentage"
-    ) {
+    if (incentiveType !== "fixed" && incentiveType !== "percentage") {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Invalid incentive type.",
+          message: "Invalid incentive type.",
         },
         {
           status: 400,
@@ -153,15 +116,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      typeof markUp !== "number" ||
-      markUp < 0
-    ) {
+    if (typeof markUp !== "number" || markUp < 0) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Mark Up cannot be negative.",
+          message: "Mark Up cannot be negative.",
         },
         {
           status: 400,
@@ -169,15 +128,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      typeof incentiveAmount !== "number" ||
-      incentiveAmount < 0
-    ) {
+    if (typeof incentiveAmount !== "number" || incentiveAmount < 0) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Incentive amount cannot be negative.",
+          message: "Incentive amount cannot be negative.",
         },
         {
           status: 400,
@@ -185,15 +140,11 @@ export const POST = withEncoder(async function POST(
       );
     }
 
-    if (
-      incentiveType === "percentage" &&
-      incentiveAmount > 100
-    ) {
+    if (incentiveType === "percentage" && incentiveAmount > 100) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Percentage incentive cannot be greater than 100%.",
+          message: "Percentage incentive cannot be greater than 100%.",
         },
         {
           status: 400,
@@ -211,25 +162,17 @@ export const POST = withEncoder(async function POST(
      * itself is a valid non-negative value.
      */
 
-    const existingIncentives =
-      await getProgramIncentives(
-        String(programId),
-      );
+    const existingIncentives = await getProgramIncentives(String(programId));
 
-    const hasOverlap =
-      existingIncentives.some(
-        (incentive) =>
-          incentive.role === role &&
-          fromMonth <= incentive.toMonth &&
-          toMonth >= incentive.fromMonth,
-      );
+    const hasOverlap = existingIncentives.some(
+      (incentive) => incentive.role === role && fromMonth <= incentive.toMonth && toMonth >= incentive.fromMonth,
+    );
 
     if (hasOverlap) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "This incentive month range overlaps an existing incentive for the same role.",
+          message: "This incentive month range overlaps an existing incentive for the same role.",
         },
         {
           status: 409,
@@ -264,16 +207,12 @@ export const POST = withEncoder(async function POST(
       incentive,
     });
   } catch (error) {
-    console.error(
-      "Add program incentive error:",
-      error,
-    );
+    console.error("Add program incentive error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message:
-          "Unable to save program incentive.",
+        message: "Unable to save program incentive.",
       },
       {
         status: 500,

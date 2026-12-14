@@ -20,28 +20,64 @@ export function useParkedDrafts<T>(key: string) {
       const saved = window.localStorage.getItem(storageKey);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from storage after mount
       if (saved) setDrafts(JSON.parse(saved) as Array<ParkedDraft<T>>);
-    } catch { /* storage blocked or unreadable: no drafts */ }
+    } catch {
+      /* storage blocked or unreadable: no drafts */
+    }
   }, [storageKey]);
 
-  const write = useCallback((next: Array<ParkedDraft<T>>) => {
-    setDrafts(next);
-    try { window.localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* storage full or blocked */ }
-  }, [storageKey]);
+  const write = useCallback(
+    (next: Array<ParkedDraft<T>>) => {
+      setDrafts(next);
 
-  const park = useCallback((label: string, data: T) => {
-    const draft: ParkedDraft<T> = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, label, savedAt: new Date().toISOString(), data };
-    write([draft, ...drafts]);
-  }, [drafts, write]);
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        /* storage full or blocked */
+      }
+    },
+    [storageKey],
+  );
+
+  const park = useCallback(
+    (label: string, data: T) => {
+      const draft: ParkedDraft<T> = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        label,
+        savedAt: new Date().toISOString(),
+        data,
+      };
+
+      write([draft, ...drafts]);
+    },
+    [drafts, write],
+  );
 
   const remove = useCallback((id: string) => write(drafts.filter((draft) => draft.id !== id)), [drafts, write]);
 
   /** Takes a draft out of the list (to resume it) and, when given, sets the open batch aside in the same step. */
-  const swap = useCallback((id: string, current?: { label: string; data: T }) => {
-    const taken = drafts.find((draft) => draft.id === id);
-    const rest = drafts.filter((draft) => draft.id !== id);
-    write(current ? [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, label: current.label, savedAt: new Date().toISOString(), data: current.data }, ...rest] : rest);
-    return taken?.data;
-  }, [drafts, write]);
+  const swap = useCallback(
+    (id: string, current?: { label: string; data: T }) => {
+      const taken = drafts.find((draft) => draft.id === id);
+      const rest = drafts.filter((draft) => draft.id !== id);
+
+      write(
+        current
+          ? [
+              {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                label: current.label,
+                savedAt: new Date().toISOString(),
+                data: current.data,
+              },
+              ...rest,
+            ]
+          : rest,
+      );
+
+      return taken?.data;
+    },
+    [drafts, write],
+  );
 
   return { drafts, park, remove, swap };
 }
@@ -50,5 +86,7 @@ export function useParkedDrafts<T>(key: string) {
 export function clearParkedDrafts() {
   try {
     for (const key of Object.keys(window.localStorage)) if (key.startsWith(PREFIX)) window.localStorage.removeItem(key);
-  } catch { /* storage blocked: nothing to clear */ }
+  } catch {
+    /* storage blocked: nothing to clear */
+  }
 }

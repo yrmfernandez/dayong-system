@@ -75,8 +75,16 @@ export type Program = {
   flexibleBasePay?: number | null;
   collectionAmountEditable?: boolean;
   /** MAS and Collector incentive tiers by month; month 1 applies to a New Sale without a registration fee. */
-  incentiveTiers?: Array<{ role: "MAS" | "Collector"; fromMonth: number; toMonth: number; incentiveType: "fixed" | "percentage"; markUp: number; incentiveAmount: number }>;
+  incentiveTiers?: Array<{
+    role: "MAS" | "Collector";
+    fromMonth: number;
+    toMonth: number;
+    incentiveType: "fixed" | "percentage";
+    markUp: number;
+    incentiveAmount: number;
+  }>;
 };
+
 /**
  * Program enrollment for a member.
  *

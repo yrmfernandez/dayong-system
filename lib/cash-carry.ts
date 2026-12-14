@@ -5,4 +5,5 @@
 export const CARRY_START = "2026-12-01";
 
 /** The day before a YYYY-MM-DD date. */
-export const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+export const dayBefore = (day: string) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);

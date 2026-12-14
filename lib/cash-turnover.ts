@@ -21,12 +21,14 @@ const cents = (value: number) => Math.round(value * 100);
 export const remittedOver = (amount: number, remaining: number) => Math.max(0, cents(amount) - cents(remaining)) / 100;
 
 /** True when the over can be accepted as rounding up to the whole amount: a whole-peso amount, over by less than ₱1. */
-export const canRemitWholeAmount = (amount: number, over: number) => over > 0 && cents(over) < cents(WHOLE_AMOUNT_MAX) && cents(amount) % 100 === 0;
+export const canRemitWholeAmount = (amount: number, over: number) =>
+  over > 0 && cents(over) < cents(WHOLE_AMOUNT_MAX) && cents(amount) % 100 === 0;
 
 /** "" when the centavos added are acceptable for this amount, else why not (checked again by the server). */
 export function wholeAmountProblem(amount: number, added: number) {
   if (!(added > 0)) return "";
-  if (cents(added) >= cents(WHOLE_AMOUNT_MAX)) return "Remitted whole amount is only for centavos (less than ₱1.00). Check your entries, expenses and deposits for a bigger difference.";
+  if (cents(added) >= cents(WHOLE_AMOUNT_MAX))
+    return "Remitted whole amount is only for centavos (less than ₱1.00). Check your entries, expenses and deposits for a bigger difference.";
   if (cents(amount) % 100 !== 0) return "Remitted whole amount is for a whole-peso amount (no centavos).";
   if (cents(added) >= cents(amount)) return "The centavos added cannot be the whole amount.";
   return "";

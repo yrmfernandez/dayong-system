@@ -1,7 +1,4 @@
-import {
-  jwtVerify,
-  SignJWT,
-} from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import { getAuthSecret } from "@/lib/server-environment";
 
 export type SessionUser = {
@@ -59,11 +56,10 @@ function getSecretKey() {
   return secretKey;
 }
 
-export async function createSessionToken(
-  user: SessionUser,
-) {
+export async function createSessionToken(user: SessionUser) {
   // A workspace view narrows the roles for one request; saving it would make the narrowing permanent.
-  if ("realAccess" in user && user.realAccess) throw new Error("A session token must be issued from the real session, not a workspace view.");
+  if ("realAccess" in user && user.realAccess)
+    throw new Error("A session token must be issued from the real session, not a workspace view.");
   const { expiresAt, ...claims } = user;
   return new SignJWT(claims)
     .setProtectedHeader({
@@ -74,14 +70,9 @@ export async function createSessionToken(
     .sign(getSecretKey());
 }
 
-export async function verifySessionToken(
-  token: string,
-): Promise<SessionUser | null> {
+export async function verifySessionToken(token: string): Promise<SessionUser | null> {
   try {
-    const { payload } = await jwtVerify(
-      token,
-      getSecretKey(),
-    );
+    const { payload } = await jwtVerify(token, getSecretKey());
 
     // Sessions issued before Employee ID sign-in carry no name; require a fresh sign-in.
     if (!payload.name) return null;
@@ -91,37 +82,24 @@ export async function verifySessionToken(
       employeeId: String(payload.employeeId ?? ""),
       name: String(payload.name ?? ""),
       rolePages: readRolePages(payload.rolePages),
-      roles: Array.isArray(payload.roles)
-        ? payload.roles.map(String)
-        : [],
-      roleNames: Array.isArray(payload.roleNames)
-        ? payload.roleNames.map(String)
-        : [],
+      roles: Array.isArray(payload.roles) ? payload.roles.map(String) : [],
+      roleNames: Array.isArray(payload.roleNames) ? payload.roleNames.map(String) : [],
       permissions: {
         manageUsers:
-          payload.permissions &&
-          typeof payload.permissions === "object" &&
-          "manageUsers" in payload.permissions
+          payload.permissions && typeof payload.permissions === "object" && "manageUsers" in payload.permissions
             ? Boolean(payload.permissions.manageUsers)
             : false,
 
         manageAttendance:
-          payload.permissions &&
-          typeof payload.permissions === "object" &&
-          "manageAttendance" in payload.permissions
-            ? Boolean(
-                payload.permissions.manageAttendance,
-              )
+          payload.permissions && typeof payload.permissions === "object" && "manageAttendance" in payload.permissions
+            ? Boolean(payload.permissions.manageAttendance)
             : false,
 
         viewAttendanceReports:
           payload.permissions &&
           typeof payload.permissions === "object" &&
           "viewAttendanceReports" in payload.permissions
-            ? Boolean(
-                payload.permissions
-                  .viewAttendanceReports,
-              )
+            ? Boolean(payload.permissions.viewAttendanceReports)
             : false,
       },
       rolePermissions: readRolePermissions(payload.rolePermissions),
@@ -138,13 +116,28 @@ export async function verifySessionToken(
 
 function readRolePermissions(value: unknown): SessionUser["rolePermissions"] {
   if (!value || typeof value !== "object") return undefined;
-  return Object.fromEntries(Object.entries(value).map(([role, flags]) => {
-    const flag = (key: string) => Boolean(flags && typeof flags === "object" && (flags as Record<string, unknown>)[key]);
-    return [role, { manageUsers: flag("manageUsers"), manageAttendance: flag("manageAttendance"), viewAttendanceReports: flag("viewAttendanceReports") }];
-  }));
+  return Object.fromEntries(
+    Object.entries(value).map(([role, flags]) => {
+      const flag = (key: string) =>
+        Boolean(flags && typeof flags === "object" && (flags as Record<string, unknown>)[key]);
+
+      return [
+        role,
+        {
+          manageUsers: flag("manageUsers"),
+          manageAttendance: flag("manageAttendance"),
+          viewAttendanceReports: flag("viewAttendanceReports"),
+        },
+      ];
+    }),
+  );
 }
 
 function readRolePages(value: unknown): Record<string, string[]> {
   if (!value || typeof value !== "object") return {};
-  return Object.fromEntries(Object.entries(value).filter(([, pages]) => Array.isArray(pages)).map(([role, pages]) => [role, (pages as unknown[]).map(String)]));
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, pages]) => Array.isArray(pages))
+      .map(([role, pages]) => [role, (pages as unknown[]).map(String)]),
+  );
 }

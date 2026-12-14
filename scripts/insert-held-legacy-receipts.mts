@@ -24,32 +24,80 @@ const project = /postgres\.([a-z0-9]+)[:@]/.exec(process.env.DIRECT_DATABASE_URL
 const { runAsSystem } = await import("../lib/encoder-context");
 const { insertReceipt } = await import("../lib/member-corrections");
 
-type Held = { where: string; problem: string; enrollmentId: string; orNumber: string; orDate: string; amount: number; months: number; dateRemitted: string; mas: string; channel: string; reactivation: boolean };
-const held = (JSON.parse(readFileSync(file, "utf8")) as Held[])
-  .sort((a, b) => a.enrollmentId.localeCompare(b.enrollmentId) || a.orDate.localeCompare(b.orDate));
+type Held = {
+  where: string;
+  problem: string;
+  enrollmentId: string;
+  orNumber: string;
+  orDate: string;
+  amount: number;
+  months: number;
+  dateRemitted: string;
+  mas: string;
+  channel: string;
+  reactivation: boolean;
+};
+
+const held = (JSON.parse(readFileSync(file, "utf8")) as Held[]).sort(
+  (a, b) => a.enrollmentId.localeCompare(b.enrollmentId) || a.orDate.localeCompare(b.orDate),
+);
+
 console.log(`${apply ? "SAVING" : "Preview"} on ${project}: ${held.length} held receipt(s) from ${file}\n`);
 
 const perAccount = new Map<string, number>();
 for (const receipt of held) perAccount.set(receipt.enrollmentId, (perAccount.get(receipt.enrollmentId) ?? 0) + 1);
-let done = 0, failed = 0, renumbered = 0;
+
+let done = 0,
+  failed = 0,
+  renumbered = 0;
+
 for (const receipt of held) {
   // A Date Remitted before the receipt is a typo: the receipt's date (the October 10 rule).
-  const dateRemitted = receipt.dateRemitted && receipt.dateRemitted >= receipt.orDate ? receipt.dateRemitted : receipt.orDate;
-  const reason = `Old sheet receipt (2026 DATABASE, ${receipt.where}) held back by the import: ${receipt.problem}`.slice(0, 300);
+  const dateRemitted =
+    receipt.dateRemitted && receipt.dateRemitted >= receipt.orDate ? receipt.dateRemitted : receipt.orDate;
+
+  const reason =
+    `Old sheet receipt (2026 DATABASE, ${receipt.where}) held back by the import: ${receipt.problem}`.slice(0, 300);
+
   try {
-    const result = await runAsSystem(() => insertReceipt({
-      enrollmentId: receipt.enrollmentId, orNumber: receipt.orNumber, orDate: receipt.orDate, amount: receipt.amount, months: receipt.months,
-      collectedByRole: receipt.channel, mas: receipt.mas, dateRemitted, reactivation: receipt.reactivation,
-    }, reason, apply));
+    const result = await runAsSystem(() =>
+      insertReceipt(
+        {
+          enrollmentId: receipt.enrollmentId,
+          orNumber: receipt.orNumber,
+          orDate: receipt.orDate,
+          amount: receipt.amount,
+          months: receipt.months,
+          collectedByRole: receipt.channel,
+          mas: receipt.mas,
+          dateRemitted,
+          reactivation: receipt.reactivation,
+        },
+        reason,
+        apply,
+      ),
+    );
+
     const [mine, ...others] = result.receipts;
     const status = result.statuses[0];
-    done++; renumbered += others.length;
-    console.log(`  ${receipt.where} → ${receipt.enrollmentId}: ${mine.after}; ${others.length} other receipt(s) renumbered; status ${status.before} → ${status.after}${(perAccount.get(receipt.enrollmentId) ?? 0) > 1 ? " (account has several held receipts)" : ""}`);
+    done++;
+    renumbered += others.length;
+
+    console.log(
+      `  ${receipt.where} → ${receipt.enrollmentId}: ${mine.after}; ${others.length} other receipt(s) renumbered; status ${status.before} → ${status.after}${(perAccount.get(receipt.enrollmentId) ?? 0) > 1 ? " (account has several held receipts)" : ""}`,
+    );
   } catch (error) {
     failed++;
-    console.log(`  ${receipt.where} → ${receipt.enrollmentId}: NOT ${apply ? "saved" : "possible"}: ${error instanceof Error ? error.message : String(error)}`);
+
+    console.log(
+      `  ${receipt.where} → ${receipt.enrollmentId}: NOT ${apply ? "saved" : "possible"}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
-console.log(`\n${apply ? "Saved" : "Would save"} ${done} of ${held.length}; ${renumbered} existing receipt(s) ${apply ? "renumbered" : "would be renumbered"}; ${failed} refused.`);
+
+console.log(
+  `\n${apply ? "Saved" : "Would save"} ${done} of ${held.length}; ${renumbered} existing receipt(s) ${apply ? "renumbered" : "would be renumbered"}; ${failed} refused.`,
+);
+
 if (!apply) console.log("Preview only: every insert was rolled back. Add --apply to save.");
 process.exit(0);

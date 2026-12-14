@@ -2,7 +2,7 @@ import { refuseOnDayOff } from "@/lib/day-off";
 import { sql } from "drizzle-orm";
 
 import { readSheetRows } from "@/lib/sheets-on-db";
-﻿import { isFinanceFamilyRole, pageTicked } from "@/lib/access-control";
+import { isFinanceFamilyRole, pageTicked } from "@/lib/access-control";
 import { canManageAccounts, canManageUsers, getSessionUser } from "@/lib/auth-server";
 import { withEncoder } from "@/lib/encoder-context";
 import { GOOGLE_SHEET_ID, sheets } from "@/lib/google-sheets";
@@ -14,15 +14,32 @@ import { AUDIT_SHEET, type AuditChanges } from "@/lib/audit-log";
 type Row = unknown[];
 const t = (value: unknown) => String(value ?? "").trim();
 const join = (...parts: unknown[]) => parts.map(t).filter(Boolean).join(" · ");
-const peso = (value: unknown) => (Number(value) ? `₱${Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "");
+
+const peso = (value: unknown) =>
+  Number(value)
+    ? `₱${Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "";
 
 // How each tracked sheet appears in Entry History. Every sheet in encoderSheets is listed even without an entry
 // here (it falls back to its first columns), so newly tracked modules show up automatically.
-const describe: Record<string, { module?: string; detail: (r: Row) => string; editable?: (r: Row) => Record<string, unknown> }> = {
-  Sales: { module: "New Sales", detail: (r) => join(`${t(r[7])} ${t(r[6])}`, r[21], r[28] && `App ${t(r[28])}`, peso(r[26])),
-    editable: (r) => ({ applicationNumber: t(r[28]), amountPaid: Number(r[26] ?? 0), notes: t(r[27]) }) },
-  Collections: { detail: (r) => join(r[4], r[5], r[8] && `OR ${t(r[8])}`, peso(r[10])),
-    editable: (r) => ({ orNumber: t(r[8]), orDate: t(r[9]), amountCollected: Number(r[10] ?? 0), remittanceStatus: t(r[28]) }) },
+const describe: Record<
+  string,
+  { module?: string; detail: (r: Row) => string; editable?: (r: Row) => Record<string, unknown> }
+> = {
+  Sales: {
+    module: "New Sales",
+    detail: (r) => join(`${t(r[7])} ${t(r[6])}`, r[21], r[28] && `App ${t(r[28])}`, peso(r[26])),
+    editable: (r) => ({ applicationNumber: t(r[28]), amountPaid: Number(r[26] ?? 0), notes: t(r[27]) }),
+  },
+  Collections: {
+    detail: (r) => join(r[4], r[5], r[8] && `OR ${t(r[8])}`, peso(r[10])),
+    editable: (r) => ({
+      orNumber: t(r[8]),
+      orDate: t(r[9]),
+      amountCollected: Number(r[10] ?? 0),
+      remittanceStatus: t(r[28]),
+    }),
+  },
   Remittances: { detail: (r) => join(r[1], r[2], r[4]) },
   "Remittance Collections": { module: "Remittance Links", detail: (r) => join(`${t(r[2])} → ${t(r[1])}`, peso(r[3])) },
   Members: { detail: (r) => join(r[1], `${t(r[3])} ${t(r[2])}`) },
@@ -59,24 +76,44 @@ const sources = encoderSheets.map((sheet) => ({
   module: describe[sheet.title]?.module ?? sheet.title,
   range: `${quotedSheet(sheet.title)}!A:${columnName(sheet.columns + trackingHeaders(sheet.title).length)}`,
   // Tracking columns follow the business columns: user ID, employee ID, name, timestamp.
-  user: sheet.columns + 2, at: sheet.columns + 3,
+  user: sheet.columns + 2,
+  at: sheet.columns + 3,
   detail: describe[sheet.title]?.detail ?? ((r: Row) => join(r[1], r[2])),
   editable: describe[sheet.title]?.editable,
 }));
+
 const HISTORY_LIMIT = 2000;
 const moduleOf = (title: string) => describe[title]?.module ?? title;
 const label = (header: string) => header.replace(/_/g, " ");
 
 /** One Audit Log row as a history entry: what changed for an edit, what the record was for a delete. */
 function auditEntry(row: Row, rowNumber: number) {
-  const title = t(row[3]), action = t(row[2]) === "Deleted" ? "Deleted" : "Edited";
+  const title = t(row[3]),
+    action = t(row[2]) === "Deleted" ? "Deleted" : "Edited";
+
   let detail = "";
+
   try {
     const parsed = JSON.parse(t(row[6])) as AuditChanges;
-    if ("changes" in parsed) detail = Object.entries(parsed.changes).map(([header, [before, after]]) => `${label(header)}: ${before || "(blank)"} → ${after || "(blank)"}`).join("; ");
+    if ("changes" in parsed)
+      detail = Object.entries(parsed.changes)
+        .map(([header, [before, after]]) => `${label(header)}: ${before || "(blank)"} → ${after || "(blank)"}`)
+        .join("; ");
     else detail = (describe[title]?.detail ?? ((r: Row) => join(r[1], r[2])))(parsed.row);
-  } catch { detail = t(row[6]).slice(0, 300); }
-  return { key: `${AUDIT_SHEET}!${rowNumber}`, action, id: t(row[4]) || `row ${t(row[5])}`, module: moduleOf(title), detail, encodedBy: t(row[9]), encodedAt: t(row[1]), data: null };
+  } catch {
+    detail = t(row[6]).slice(0, 300);
+  }
+
+  return {
+    key: `${AUDIT_SHEET}!${rowNumber}`,
+    action,
+    id: t(row[4]) || `row ${t(row[5])}`,
+    module: moduleOf(title),
+    detail,
+    encodedBy: t(row[9]),
+    encodedAt: t(row[1]),
+    data: null,
+  };
 }
 
 // The Audit Log sheet is created by the first edit or delete; until then there is nothing to add. Like the other tabs,
@@ -85,10 +122,15 @@ function auditEntry(row: Row, rowNumber: number) {
 async function auditEntries() {
   try {
     const values = await readSheetRows(AUDIT_SHEET, sql`true`, { latest: HISTORY_LIMIT, unformatted: false });
-    return values.slice(1).map((row, index) => ({ row, rowNumber: index + 2 })).filter(({ row }) => t(row[0])).map(({ row, rowNumber }) => auditEntry(row, rowNumber));
+    return values
+      .slice(1)
+      .map((row, index) => ({ row, rowNumber: index + 2 }))
+      .filter(({ row }) => t(row[0]))
+      .map(({ row, rowNumber }) => auditEntry(row, rowNumber));
   } catch (error) {
     // A missing sheet is a 400 "Unable to parse range"; anything else is worth knowing about.
-    if (!(typeof error === "object" && error && "code" in error && Number(error.code) === 400)) console.error("History: could not read the Audit Log.", error);
+    if (!(typeof error === "object" && error && "code" in error && Number(error.code) === 400))
+      console.error("History: could not read the Audit Log.", error);
     return [];
   }
 }
@@ -97,36 +139,87 @@ export async function GET() {
   const user = await getSessionUser();
   // Finance and Finance-named roles read it, as does any role with the Audit Log ticked in Roles.
   const finance = Boolean(user && (user.roleNames.some(isFinanceFamilyRole) || pageTicked(user, "/history")));
-  if (!(await canManageAccounts()) && !finance) return Response.json({ success: false, message: "Administrator, IT, or Finance access is required." }, { status: 403 });
+  if (!(await canManageAccounts()) && !finance)
+    return Response.json(
+      { success: false, message: "Administrator, IT, or Finance access is required." },
+      { status: 403 },
+    );
+
   try {
     // A tracked sheet that has not been created yet (e.g. Company Targets before the first target) would fail the whole
     // read, so only existing sheets are read. Every module is still listed in the filter.
-    const metadata = await sheets.spreadsheets.get({ spreadsheetId: GOOGLE_SHEET_ID, fields: "sheets.properties.title" });
+    const metadata = await sheets.spreadsheets.get({
+      spreadsheetId: GOOGLE_SHEET_ID,
+      fields: "sheets.properties.title",
+    });
+
     const existing = new Set((metadata.data.sheets ?? []).map((sheet) => sheet.properties?.title ?? ""));
     const present = sources.filter((source) => existing.has(source.title));
+
     // Only the newest rows of each tab can reach the list (it shows the newest HISTORY_LIMIT), so only those are read.
-    const latest = await Promise.all(present.map((source) => readSheetRows(source.title, sql`true`, { latest: HISTORY_LIMIT })));
+    const latest = await Promise.all(
+      present.map((source) => readSheetRows(source.title, sql`true`, { latest: HISTORY_LIMIT })),
+    );
+
     const response = { data: { valueRanges: latest.map((values) => ({ values })) } };
+
     // Every saved row is listed; rows saved before encoder tracking existed show "Not recorded" and sort last.
-    const all = present.flatMap((source, index) => (response.data.valueRanges?.[index]?.values ?? []).slice(1)
-      .map((row, rowIndex) => ({ row, rowNumber: rowIndex + 2 }))
-      .filter(({ row }) => t(row[0]))
-      .map(({ row, rowNumber }) => ({ key: `${source.title}!${rowNumber}`, action: "Created", id: t(row[0]), module: source.module, detail: source.detail(row), encodedBy: t(row[source.user]).replace(/^'/, ""), encodedAt: t(row[source.at]), data: source.editable ? source.editable(row) : null })))
+    const all = present
+      .flatMap((source, index) =>
+        (response.data.valueRanges?.[index]?.values ?? [])
+          .slice(1)
+          .map((row, rowIndex) => ({ row, rowNumber: rowIndex + 2 }))
+          .filter(({ row }) => t(row[0]))
+          .map(({ row, rowNumber }) => ({
+            key: `${source.title}!${rowNumber}`,
+            action: "Created",
+            id: t(row[0]),
+            module: source.module,
+            detail: source.detail(row),
+            encodedBy: t(row[source.user]).replace(/^'/, ""),
+            encodedAt: t(row[source.at]),
+            data: source.editable ? source.editable(row) : null,
+          })),
+      )
       .concat(await auditEntries())
       .sort((a, b) => b.encodedAt.localeCompare(a.encodedAt) || a.module.localeCompare(b.module));
-    return Response.json({ success: true, entries: all.slice(0, HISTORY_LIMIT), total: all.length, modules: [...new Set(sources.map((source) => source.module))].sort(), canCorrect: await canManageUsers() }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) { return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to load history." }, { status: 500 }); }
+
+    return Response.json(
+      {
+        success: true,
+        entries: all.slice(0, HISTORY_LIMIT),
+        total: all.length,
+        modules: [...new Set(sources.map((source) => source.module))].sort(),
+        canCorrect: await canManageUsers(),
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to load history." },
+      { status: 500 },
+    );
+  }
 }
+
 export const PATCH = withEncoder(async (request: Request) => {
   // Day Off locks the day's entries (lib/day-off.ts).
   const dayOff = await refuseOnDayOff();
   if (dayOff) return dayOff;
-  if (!(await canManageUsers())) return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+  if (!(await canManageUsers()))
+    return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+
   try {
     // "This OR number really has no letter" counts only when an Administrator ticked it (lib/or-no-letter.ts).
-    const body = await request.json() as Record<string, unknown>;
-    return Response.json({ success: true, ...(await correctSaleOrCollection({ ...body, orNoLetter: await orNoLetterConfirmed(body.orNoLetter) })) });
-  } catch (error) { return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to correct record." }, { status: 400 }); }
+    const body = (await request.json()) as Record<string, unknown>;
+    return Response.json({
+      success: true,
+      ...(await correctSaleOrCollection({ ...body, orNoLetter: await orNoLetterConfirmed(body.orNoLetter) })),
+    });
+  } catch (error) {
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to correct record." },
+      { status: 400 },
+    );
+  }
 });
-
-

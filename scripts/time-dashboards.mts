@@ -29,6 +29,7 @@ const time = async (label: string, work: () => Promise<unknown>) => {
 
 console.log(`Supabase project: ${project}\n`);
 await time("first query (connection)", () => getDb().execute(sql`select 1`));
+
 const parts: Array<[string, () => Promise<unknown>]> = [
   ["Finance: sales analytics (month)", () => getExecutiveAnalytics("mtd", { financeOnly: true })],
   ["Finance: remittance summary", () => getRemittanceDashboard()],
@@ -37,19 +38,27 @@ const parts: Array<[string, () => Promise<unknown>]> = [
   ["employees (name on the page)", () => getEmployees()],
   ["Executive: month to date", () => getExecutiveAnalytics("mtd")],
 ];
+
 for (const round of ["cold", "warm"]) {
   console.log(`\n${round}:`);
   for (const [label, work] of parts) await time(label, work);
 }
+
 console.log("\nFinance dashboard as the page loads it (all at once):");
 await time("together", () => Promise.all(parts.slice(0, 5).map(([, work]) => work())));
 
 const active = sql`(coalesce(remittance_status, '') <> 'Remitted' or coalesce(encoded_by_employee_id, '') <> '' or linked_remittance_id is not null)`;
-const rows = (result: unknown) => (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as Array<Record<string, number>>;
-const [sizes] = rows(await getDb().execute(sql`select
+
+const rows = (result: unknown) =>
+  (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as Array<Record<string, number>>;
+
+const [sizes] = rows(
+  await getDb().execute(sql`select
   (select count(*)::int from collections) as collections, (select count(*)::int from collections where ${active}) as active_collections,
   (select count(*)::int from sales) as sales, (select count(*)::int from sales where ${active}) as active_sales,
   (select count(*)::int from remittances) as remittances, (select count(*)::int from remittance_collections) as remittance_links,
-  (select count(*)::int from receipt_photos) as receipt_photos, (select count(*)::int from commissions) as commissions`));
+  (select count(*)::int from receipt_photos) as receipt_photos, (select count(*)::int from commissions) as commissions`),
+);
+
 console.log("\nTable sizes:", sizes);
 process.exit(0);

@@ -1,21 +1,20 @@
 "use client";
 
-import {
-  AlertCircle,
-  Building2,
-  CalendarDays,
-  CheckCircle2,
-  Clock3,
-  LogIn,
-  LogOut,
-  MapPin,
-  Timer,
-} from "lucide-react";
+import { AlertCircle, Building2, CalendarDays, CheckCircle2, Clock3, LogIn, LogOut, MapPin, Timer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AttendanceCalendar } from "@/components/attendance-calendar";
 import { MyAttendanceHistory } from "@/components/my-attendance-history";
-import { BREAK_END, BREAK_START, dayTotals, SCHEDULED_TIME_IN, SCHEDULED_TIME_OUT, timeToMinutes } from "@/lib/attendance";
+
+import {
+  BREAK_END,
+  BREAK_START,
+  dayTotals,
+  SCHEDULED_TIME_IN,
+  SCHEDULED_TIME_OUT,
+  timeToMinutes,
+} from "@/lib/attendance";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
@@ -53,9 +52,7 @@ function formatDate(date: Date) {
 }
 
 function timeToSeconds(time: string) {
-  const [hours = 0, minutes = 0, seconds = 0] = time
-    .split(":")
-    .map(Number);
+  const [hours = 0, minutes = 0, seconds = 0] = time.split(":").map(Number);
   return hours * 3600 + minutes * 60 + seconds;
 }
 
@@ -67,8 +64,8 @@ function currentPhilippineSeconds(date: Date) {
     second: "2-digit",
     hourCycle: "h23",
   }).formatToParts(date);
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value ?? 0);
+
+  const value = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value ?? 0);
   return value("hour") * 3600 + value("minute") * 60 + value("second");
 }
 
@@ -77,11 +74,21 @@ type LocationProblem = "denied" | "off" | "slow" | "unsupported";
 type Position = { latitude: number; longitude: number; accuracy: number };
 
 function readPosition(options: PositionOptions): Promise<Position | { problem: LocationProblem }> {
-  return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
-    (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy }),
-    (error) => resolve({ problem: error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "slow" : "off" }),
-    options,
-  ));
+  return new Promise((resolve) =>
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        }),
+      (error) =>
+        resolve({
+          problem: error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "slow" : "off",
+        }),
+      options,
+    ),
+  );
 }
 
 /**
@@ -90,7 +97,12 @@ function readPosition(options: PositionOptions): Promise<Position | { problem: L
  * November 16, 2026 (owner) the page does not clock in without a location: it asks the employee to turn it on.
  */
 async function devicePosition(): Promise<Position | { problem: LocationProblem }> {
-  if (typeof navigator === "undefined" || !navigator.geolocation || (typeof window !== "undefined" && !window.isSecureContext)) return { problem: "unsupported" };
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.geolocation ||
+    (typeof window !== "undefined" && !window.isSecureContext)
+  )
+    return { problem: "unsupported" };
   const precise = await readPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   if (!("problem" in precise) || precise.problem === "denied") return precise;
   return readPosition({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
@@ -207,9 +219,7 @@ export default function AttendancePage() {
       setLocationSet(Boolean(result.branchLocationSet));
       setClosedReason(result.nonWorkingDay ? result.nonWorkingDay.reason || "Non-working day" : "");
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Unable to load attendance.",
-      );
+      setMessage(error instanceof Error ? error.message : "Unable to load attendance.");
     } finally {
       setLoading(false);
     }
@@ -233,6 +243,7 @@ export default function AttendancePage() {
     setAskingLocation(true);
     const result = await devicePosition();
     setAskingLocation(false);
+
     if ("problem" in result) {
       setLocationProblem(result.problem);
       if (result.problem === "denied") setLocationPermission("denied");
@@ -245,16 +256,19 @@ export default function AttendancePage() {
   // When the branch checks location and the employee has not clocked in, ask for location as soon as the page opens,
   // and follow changes made in the browser's settings (allowing it there clears the warning without a reload).
   const needsLocation = !loading && locationSet && !record?.timeIn && !closedReason;
+
   useEffect(() => {
     if (!needsLocation) return;
     let status: PermissionStatus | null = null;
     let cancelled = false;
+
     const onChange = () => {
       if (!status) return;
       setLocationPermission(status.state);
       if (status.state === "denied") setLocationProblem("denied");
       else setLocationProblem((problem) => (problem === "denied" ? null : problem));
     };
+
     void (async () => {
       status = await queryLocationPermission();
       if (cancelled) return;
@@ -262,12 +276,14 @@ export default function AttendancePage() {
       const state: LocationPermission = status?.state ?? "unknown";
       setLocationPermission(state);
       status?.addEventListener("change", onChange);
+
       if (state === "denied") setLocationProblem("denied");
       else if (!askedOnOpen.current) {
         askedOnOpen.current = true;
         if (state !== "granted") void askLocation();
       }
     })();
+
     return () => {
       cancelled = true;
       status?.removeEventListener("change", onChange);
@@ -283,10 +299,16 @@ export default function AttendancePage() {
     if (!record?.timeIn) return { regularSeconds: 0, totalSeconds: 0 };
     const start = timeToSeconds(record.timeIn);
     const end = record.timeOut ? timeToSeconds(record.timeOut) : currentPhilippineSeconds(now);
+
     const working = (to: number) => {
-      const lunch = Math.max(0, Math.min(to, timeToMinutes(BREAK_END) * 60) - Math.max(start, timeToMinutes(BREAK_START) * 60));
+      const lunch = Math.max(
+        0,
+        Math.min(to, timeToMinutes(BREAK_END) * 60) - Math.max(start, timeToMinutes(BREAK_START) * 60),
+      );
+
       return Math.max(0, to - start - lunch);
     };
+
     const scheduledEnd = timeToMinutes(record.scheduledTimeOut || SCHEDULED_TIME_OUT) * 60;
     return { regularSeconds: working(Math.min(end, scheduledEnd)), totalSeconds: working(end) };
   }, [now, record]);
@@ -303,42 +325,51 @@ export default function AttendancePage() {
 
   const submitAttendance = async (action: "time-in" | "time-out") => {
     setMessage("");
+
     if (action === "time-in" && !branch) {
       setMessage("No branch is assigned to you yet. Ask HR or an administrator to assign one in Employees.");
       return;
     }
 
     setSubmitting(true);
+
     try {
       if (action === "time-in" && locationSet) setMessage("Getting your location...");
       const location = action === "time-in" && locationSet ? await devicePosition() : undefined;
+
       if (location && "problem" in location) {
         setLocationProblem(location.problem);
         if (location.problem === "denied") setLocationPermission("denied");
         setMessage("");
         return;
       }
+
       if (location) setLocationPermission("granted");
       setLocationProblem(null);
+
       const response = await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, location }),
       });
+
       const result = await response.json();
 
       if (!response.ok || !result.success) {
         // The server also refuses a clock-in without location (an older page, or a reading it could not use).
-        if (result.needsLocation) { setLocationProblem("off"); setMessage(""); return; }
+        if (result.needsLocation) {
+          setLocationProblem("off");
+          setMessage("");
+          return;
+        }
+
         throw new Error(result.message || "Unable to update attendance.");
       }
 
       setRecord(result.record);
       setMessage(result.message);
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Unable to update attendance.",
-      );
+      setMessage(error instanceof Error ? error.message : "Unable to update attendance.");
     } finally {
       setSubmitting(false);
     }
@@ -349,9 +380,7 @@ export default function AttendancePage() {
       <div className="mx-auto flex min-h-[60vh] max-w-7xl items-center justify-center">
         <div className="flex items-center gap-3 rounded-2xl border bg-white/80 px-5 py-4 shadow-sm">
           <Clock3 className="size-5 animate-pulse text-violet-60" />
-          <p className="text-sm font-medium text-muted-foreground">
-            Loading attendance...
-          </p>
+          <p className="text-sm font-medium text-muted-foreground">Loading attendance...</p>
         </div>
       </div>
     );
@@ -365,13 +394,9 @@ export default function AttendancePage() {
             <span className="rounded-md bg-purple-95 px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-purple-60">
               HR Portal
             </span>
-            <span className="text-xs font-medium text-muted-foreground">
-              Employee Attendance &amp; Time Tracking
-            </span>
+            <span className="text-xs font-medium text-muted-foreground">Employee Attendance &amp; Time Tracking</span>
           </div>
-          <h1 className="text-3xl font-black tracking-tight text-violet-10">
-            Attendance
-          </h1>
+          <h1 className="text-3xl font-black tracking-tight text-violet-10">Attendance</h1>
         </div>
 
         <div className="inline-flex items-center gap-2 self-start rounded-2xl border bg-white/80 px-4 py-2.5 text-sm font-bold text-violet-10 shadow-sm sm:self-auto">
@@ -393,11 +418,7 @@ export default function AttendancePage() {
                 >
                   <span
                     className={`size-2.5 rounded-full ${
-                      isClockedIn
-                        ? "animate-pulse bg-accent-lime"
-                        : isComplete
-                          ? "bg-violet-60"
-                          : "bg-violet-80"
+                      isClockedIn ? "animate-pulse bg-accent-lime" : isComplete ? "bg-violet-60" : "bg-violet-80"
                     }`}
                   />
                   {isClockedIn
@@ -450,11 +471,22 @@ export default function AttendancePage() {
                     <Building2 className="size-4 text-violet-60" />
                     Your branch
                   </p>
-                  <p className="text-base font-semibold text-violet-10">{branch || (loading ? "Loading..." : "No branch assigned")}</p>
-                  {assignedBranches.length > 1 && <p className="text-sm text-violet-40" title={assignedBranches.join(", ")}>
-                    Assigned to {assignedBranches.slice(0, 3).join(", ")}{assignedBranches.length > 3 ? ` and ${assignedBranches.length - 3} more` : ""}
-                  </p>}
-                  <p className="text-xs text-violet-40">{branch ? (assignedBranches.length > 1 ? `You clock in at ${branch}, your primary branch. HR updates it in Employees.` : "Taken from your employee record. HR updates it in Employees.") : "Ask HR or an administrator to assign your branch before clocking in."}</p>
+                  <p className="text-base font-semibold text-violet-10">
+                    {branch || (loading ? "Loading..." : "No branch assigned")}
+                  </p>
+                  {assignedBranches.length > 1 && (
+                    <p className="text-sm text-violet-40" title={assignedBranches.join(", ")}>
+                      Assigned to {assignedBranches.slice(0, 3).join(", ")}
+                      {assignedBranches.length > 3 ? ` and ${assignedBranches.length - 3} more` : ""}
+                    </p>
+                  )}
+                  <p className="text-xs text-violet-40">
+                    {branch
+                      ? assignedBranches.length > 1
+                        ? `You clock in at ${branch}, your primary branch. HR updates it in Employees.`
+                        : "Taken from your employee record. HR updates it in Employees."
+                      : "Ask HR or an administrator to assign your branch before clocking in."}
+                  </p>
                 </div>
               )}
 
@@ -488,11 +520,27 @@ export default function AttendancePage() {
               )}
 
               {!record?.timeIn && locationProblem && (
-                <div role="alert" className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-                  <p className="flex items-center gap-2 font-bold"><MapPin className="size-4 shrink-0" />Turn on your location to clock in</p>
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+                >
+                  <p className="flex items-center gap-2 font-bold">
+                    <MapPin className="size-4 shrink-0" />
+                    Turn on your location to clock in
+                  </p>
                   <p className="font-semibold">{locationHelp[locationProblem].title}.</p>
-                  <ul className="list-disc space-y-1 pl-5">{locationHelp[locationProblem].steps.map((step) => <li key={step}>{step}</li>)}</ul>
-                  <Button type="button" variant="outline" className="w-full border-red-300 bg-white text-red-900 hover:bg-red-100" disabled={submitting || askingLocation} onClick={() => void submitAttendance("time-in")}>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {locationHelp[locationProblem].steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ul>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-red-300 bg-white text-red-900 hover:bg-red-100"
+                    disabled={submitting || askingLocation}
+                    onClick={() => void submitAttendance("time-in")}
+                  >
                     {submitting ? "Checking your location..." : "Try again"}
                   </Button>
                 </div>
@@ -501,28 +549,54 @@ export default function AttendancePage() {
               {needsLocation && inAppBrowser && (
                 <div className="flex items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
                   <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                  <span>You opened the system inside {inAppBrowser}. Its built-in browser often cannot give your location. Tap the ⋮ or ⋯ menu and choose <b>Open in Chrome</b> (or <b>Open in Safari</b>), then clock in there.</span>
+                  <span>
+                    You opened the system inside {inAppBrowser}. Its built-in browser often cannot give your location.
+                    Tap the ⋮ or ⋯ menu and choose <b>Open in Chrome</b> (or <b>Open in Safari</b>), then clock in
+                    there.
+                  </span>
                 </div>
               )}
 
-              {needsLocation && !locationProblem && (
-                askingLocation ? (
+              {needsLocation &&
+                !locationProblem &&
+                (askingLocation ? (
                   <div className="flex items-start gap-2 rounded-2xl border border-violet-90 bg-violet-95/60 p-4 text-sm text-violet-10">
                     <MapPin className="mt-0.5 size-4 shrink-0 animate-pulse text-violet-60" />
-                    <span><b>Getting your location…</b> When your phone asks to use your location, tap <b>Allow</b> (or <b>Allow while visiting the site</b>).</span>
+                    <span>
+                      <b>Getting your location…</b> When your phone asks to use your location, tap <b>Allow</b> (or{" "}
+                      <b>Allow while visiting the site</b>).
+                    </span>
                   </div>
                 ) : locationPermission === "granted" ? (
-                  <p className="flex items-start gap-2 text-xs text-violet-40"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-accent-moss" /><span>Location is allowed. Your branch checks your location when you clock in; a clock-in away from your main branch or at another of your branches is sent to HR for review.</span></p>
+                  <p className="flex items-start gap-2 text-xs text-violet-40">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-accent-moss" />
+                    <span>
+                      Location is allowed. Your branch checks your location when you clock in; a clock-in away from your
+                      main branch or at another of your branches is sent to HR for review.
+                    </span>
+                  </p>
                 ) : (
                   <div className="space-y-2 rounded-2xl border border-violet-90 bg-violet-95/60 p-4 text-sm text-violet-10">
-                    <p className="flex items-center gap-2 font-bold"><MapPin className="size-4 shrink-0 text-violet-60" />Allow location to clock in</p>
-                    <p className="text-violet-40">Your branch checks your location when you clock in. Press the button below and tap <b>Allow</b> when your phone asks.</p>
-                    <Button type="button" variant="outline" className="w-full" disabled={submitting} onClick={() => void askLocation()}>
-                      <MapPin className="size-4" />Allow location
+                    <p className="flex items-center gap-2 font-bold">
+                      <MapPin className="size-4 shrink-0 text-violet-60" />
+                      Allow location to clock in
+                    </p>
+                    <p className="text-violet-40">
+                      Your branch checks your location when you clock in. Press the button below and tap <b>Allow</b>{" "}
+                      when your phone asks.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      disabled={submitting}
+                      onClick={() => void askLocation()}
+                    >
+                      <MapPin className="size-4" />
+                      Allow location
                     </Button>
                   </div>
-                )
-              )}
+                ))}
 
               {message && (
                 <div className="flex items-start gap-2 rounded-xl bg-violet-95 px-4 py-3 text-sm text-violet-40">
@@ -591,9 +665,7 @@ export default function AttendancePage() {
         <div className="mb-6 flex flex-col gap-2 border-b border-violet-90 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-bold text-violet-10">Today&apos;s Activity</h2>
-            <p className="mt-1 text-xs text-violet-40">
-              Your recorded clock entries and attendance result for today.
-            </p>
+            <p className="mt-1 text-xs text-violet-40">Your recorded clock entries and attendance result for today.</p>
           </div>
           {record && <Badge className="w-fit">{record.status}</Badge>}
         </div>
@@ -614,7 +686,13 @@ export default function AttendancePage() {
                   action="Clock In"
                   time={record.timeIn}
                   branch={record.branch}
-                  status={record.lateMinutes > 0 ? `${record.lateMinutes} min late` : record.timeIn <= SCHEDULED_TIME_IN ? "Early" : "On time"}
+                  status={
+                    record.lateMinutes > 0
+                      ? `${record.lateMinutes} min late`
+                      : record.timeIn <= SCHEDULED_TIME_IN
+                        ? "Early"
+                        : "On time"
+                  }
                   icon={<LogIn className="size-4" />}
                   tone="lime"
                 />
@@ -623,11 +701,7 @@ export default function AttendancePage() {
                     action="Clock Out"
                     time={record.timeOut}
                     branch={record.branch}
-                    status={
-                      record.undertimeMinutes > 0
-                        ? `${record.undertimeMinutes} min undertime`
-                        : "Completed"
-                    }
+                    status={record.undertimeMinutes > 0 ? `${record.undertimeMinutes} min undertime` : "Completed"}
                     icon={<LogOut className="size-4" />}
                     tone="violet"
                     duration={`${regularHours.toFixed(2)} regular · ${totalHours.toFixed(2)} total hrs`}
@@ -640,9 +714,7 @@ export default function AttendancePage() {
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-violet-90 bg-violet-95/30 px-5 py-10 text-center">
             <Clock3 className="mb-3 size-8 text-violet-70" />
             <p className="font-bold text-violet-10">No attendance activity yet</p>
-            <p className="mt-1 text-sm text-violet-40">
-              Clock in to begin today&apos;s record.
-            </p>
+            <p className="mt-1 text-sm text-violet-40">Clock in to begin today&apos;s record.</p>
           </div>
         )}
       </section>
@@ -675,13 +747,10 @@ function StatCard({
 
   return (
     <div className="rounded-2xl border bg-white p-5 shadow-[0_4px_20px_-2px_rgb(45_28_89_/_0.05)]">
-      <div className={`mb-3 flex size-9 items-center justify-center rounded-xl ${tones[tone]}`}>
-        {icon}
-      </div>
+      <div className={`mb-3 flex size-9 items-center justify-center rounded-xl ${tones[tone]}`}>{icon}</div>
       <p className="text-xs font-medium text-violet-40">{label}</p>
       <p className="mt-1 text-2xl font-black text-violet-10">
-        {value}{" "}
-        <span className="text-xs font-normal text-violet-40">{suffix}</span>
+        {value} <span className="text-xs font-normal text-violet-40">{suffix}</span>
       </p>
     </div>
   );
@@ -710,9 +779,7 @@ function ActivityRow({
         <div className="flex items-center gap-3">
           <div
             className={`flex size-9 items-center justify-center rounded-lg ${
-              tone === "lime"
-                ? "bg-accent-lime/25 text-accent-moss"
-                : "bg-violet-95 text-violet-60"
+              tone === "lime" ? "bg-accent-lime/25 text-accent-moss" : "bg-violet-95 text-violet-60"
             }`}
           >
             {icon}
@@ -725,13 +792,9 @@ function ActivityRow({
       </td>
       <td className="px-3 py-4 font-semibold text-violet-10">{branch}</td>
       <td className="px-3 py-4">
-        <span className="rounded-full bg-violet-95 px-2.5 py-1 text-[11px] font-bold text-violet-60">
-          {status}
-        </span>
+        <span className="rounded-full bg-violet-95 px-2.5 py-1 text-[11px] font-bold text-violet-60">{status}</span>
       </td>
-      <td className="px-3 py-4 text-right text-xs font-medium text-violet-40">
-        {duration}
-      </td>
+      <td className="px-3 py-4 text-right text-xs font-medium text-violet-40">{duration}</td>
     </tr>
   );
 }

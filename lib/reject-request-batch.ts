@@ -2,7 +2,8 @@
 // slip's ID for New Sales, which keep no batch ID). Pure, so My Entries and the Reject requests tab can read it too.
 
 /** The reference a batch request keeps. */
-export const batchReference = (batchId: string, count: number) => `Batch ${batchId} · ${count} entr${count === 1 ? "y" : "ies"}`;
+export const batchReference = (batchId: string, count: number) =>
+  `Batch ${batchId} · ${count} entr${count === 1 ? "y" : "ies"}`;
 
 /** The batch a request is for, or null for an older request on one entry. */
 export function batchOf(request: { reference: string }) {

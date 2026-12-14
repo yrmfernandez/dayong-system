@@ -10,13 +10,17 @@ export type DeclaredDay = { date: string; allBranches: boolean; branchNames: str
 /** The declared non-working days and the branch the entry belongs to. Without one, only Sundays are off. */
 export type WorkCalendar = { days: DeclaredDay[]; branch?: string };
 
-const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+const shift = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function isWorkingDay(date: string, calendar?: WorkCalendar) {
   if (new Date(`${date}T00:00:00Z`).getUTCDay() === 0) return false;
   const branch = calendar?.branch ?? "";
-  return !calendar?.days.some((day) => day.date === date && (day.allBranches || day.branchNames.some((name) => same(name, branch))));
+  return !calendar?.days.some(
+    (day) => day.date === date && (day.allBranches || day.branchNames.some((name) => same(name, branch))),
+  );
 }
 
 /** The first working day after `date`. */

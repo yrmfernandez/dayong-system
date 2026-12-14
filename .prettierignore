@@ -1,0 +1,17 @@
+# Prettier formats the code files only (npm run format).
+.next/
+node_modules/
+legacy-data/
+backups/
+public/
+icons/
+config/
+db/migrations/
+
+# Prose, data and lock files keep their own layout.
+*.md
+*.json
+*.sql
+*.csv
+*.yml
+*.yaml

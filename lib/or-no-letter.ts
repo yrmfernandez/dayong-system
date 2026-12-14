@@ -9,7 +9,8 @@ import { getSessionUser } from "@/lib/auth-server";
 export async function orNoLetterConfirmed(value: unknown) {
   if (value !== true) return false;
   const user = await getSessionUser();
-  if (!user || !canConfirmOrWithoutLetterFor(user)) throw new Error("Only an Administrator can confirm that an OR number has no letter.");
+  if (!user || !canConfirmOrWithoutLetterFor(user))
+    throw new Error("Only an Administrator can confirm that an OR number has no letter.");
   return true;
 }
 

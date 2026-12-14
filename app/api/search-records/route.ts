@@ -8,14 +8,20 @@ import { cleanQuery, recordSearchOptions, searchRecords } from "@/lib/record-sea
  */
 export async function GET(request: Request) {
   const user = await userWithPageAccess("/search-records");
-  if (!user) return Response.json({ success: false, message: "You do not have access to Search Records." }, { status: 403 });
+  if (!user)
+    return Response.json({ success: false, message: "You do not have access to Search Records." }, { status: 403 });
   const params = new URL(request.url).searchParams;
   const headers = { "Cache-Control": "private, no-store" };
+
   try {
-    if (params.get("options") === "1") return Response.json({ success: true, ...await recordSearchOptions() }, { headers });
+    if (params.get("options") === "1")
+      return Response.json({ success: true, ...(await recordSearchOptions()) }, { headers });
     const query = cleanQuery(Object.fromEntries(params.entries()));
-    return Response.json({ success: true, ...await searchRecords(query, await ownMembersScope(user)) }, { headers });
+    return Response.json({ success: true, ...(await searchRecords(query, await ownMembersScope(user))) }, { headers });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to search." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to search." },
+      { status: 400 },
+    );
   }
 }

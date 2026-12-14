@@ -2,30 +2,20 @@ import { inTransaction } from "@/lib/db";
 import { withEncoder } from "@/lib/encoder-context";
 import { NextResponse } from "next/server";
 
-import {
-  canManageAttendance,
-  getSessionUser,
-} from "@/lib/auth-server";
-import {
-  getAllLeaveRequests,
-  updateLeaveRequestReview,
-} from "@/lib/leave-data";
-import {
-  recordApprovedLeaveAttendance,
-} from "@/lib/attendance-data";
+import { canManageAttendance, getSessionUser } from "@/lib/auth-server";
+import { getAllLeaveRequests, updateLeaveRequestReview } from "@/lib/leave-data";
+import { recordApprovedLeaveAttendance } from "@/lib/attendance-data";
 import { getEmployees } from "@/lib/employees";
 
 export async function GET() {
   try {
-    const allowed =
-      await canManageAttendance();
+    const allowed = await canManageAttendance();
 
     if (!allowed) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "You are not allowed to review leave requests.",
+          message: "You are not allowed to review leave requests.",
         },
         { status: 403 },
       );
@@ -49,8 +39,7 @@ export async function GET() {
     return NextResponse.json(
       {
         success: false,
-        message:
-          "Unable to load leave requests.",
+        message: "Unable to load leave requests.",
       },
       { status: 500 },
     );
@@ -59,17 +48,13 @@ export async function GET() {
 
 export const POST = withEncoder(async function POST(request: Request) {
   try {
-    const [allowed, reviewer] = await Promise.all([
-      canManageAttendance(),
-      getSessionUser(),
-    ]);
+    const [allowed, reviewer] = await Promise.all([canManageAttendance(), getSessionUser()]);
 
     if (!allowed || !reviewer) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "You are not allowed to review leave requests.",
+          message: "You are not allowed to review leave requests.",
         },
         { status: 403 },
       );
@@ -77,39 +62,24 @@ export const POST = withEncoder(async function POST(request: Request) {
 
     const body = await request.json();
 
-    const leaveRequestId =
-      typeof body.leaveRequestId === "string"
-        ? body.leaveRequestId.trim()
-        : "";
+    const leaveRequestId = typeof body.leaveRequestId === "string" ? body.leaveRequestId.trim() : "";
 
-    const approvalStatus:
-      | "Approved"
-      | "Rejected"
-      | "" =
-      body.approvalStatus === "Approved"
-        ? "Approved"
-        : body.approvalStatus === "Rejected"
-          ? "Rejected"
-          : "";
+    const approvalStatus: "Approved" | "Rejected" | "" =
+      body.approvalStatus === "Approved" ? "Approved" : body.approvalStatus === "Rejected" ? "Rejected" : "";
 
     if (!leaveRequestId || !approvalStatus) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "A leave request and valid decision are required.",
+          message: "A leave request and valid decision are required.",
         },
         { status: 400 },
       );
     }
 
-    const requests =
-      await getAllLeaveRequests();
+    const requests = await getAllLeaveRequests();
 
-    const selected = requests.find(
-      ({ request: leaveRequest }) =>
-        leaveRequest.id === leaveRequestId,
-    );
+    const selected = requests.find(({ request: leaveRequest }) => leaveRequest.id === leaveRequestId);
 
     if (!selected) {
       return NextResponse.json(
@@ -121,15 +91,11 @@ export const POST = withEncoder(async function POST(request: Request) {
       );
     }
 
-    if (
-      selected.request.approvalStatus !==
-      "Pending"
-    ) {
+    if (selected.request.approvalStatus !== "Pending") {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "This leave request has already been reviewed.",
+          message: "This leave request has already been reviewed.",
         },
         { status: 409 },
       );
@@ -147,10 +113,7 @@ export const POST = withEncoder(async function POST(request: Request) {
 
     // The review and the leave days it puts on the attendance are saved together (upgrade #6).
     await inTransaction(async () => {
-      await updateLeaveRequestReview(
-        selected.rowNumber,
-        updatedRequest,
-      );
+      await updateLeaveRequestReview(selected.rowNumber, updatedRequest);
 
       if (approvalStatus === "Approved") {
         await recordApprovedLeaveAttendance({
@@ -165,10 +128,7 @@ export const POST = withEncoder(async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message:
-        approvalStatus === "Approved"
-          ? "Leave request approved."
-          : "Leave request rejected.",
+      message: approvalStatus === "Approved" ? "Leave request approved." : "Leave request rejected.",
       request: updatedRequest,
     });
   } catch (error) {
@@ -177,10 +137,7 @@ export const POST = withEncoder(async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : "Unable to review leave request.",
+        message: error instanceof Error ? error.message : "Unable to review leave request.",
       },
       { status: 500 },
     );

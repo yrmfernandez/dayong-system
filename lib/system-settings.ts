@@ -13,7 +13,10 @@ const { system_settings: settingsTable } = schema;
 const TODAY_MODE_KEY = "today_mode";
 
 async function readSettings() {
-  const rows = await currentDb().select({ key: settingsTable.setting_key, value: settingsTable.value }).from(settingsTable);
+  const rows = await currentDb()
+    .select({ key: settingsTable.setting_key, value: settingsTable.value })
+    .from(settingsTable);
+
   return new Map(rows.map((row) => [text(row.key), text(row.value)]));
 }
 
@@ -25,7 +28,11 @@ export async function getSetting(key: string) {
 /** Inserts or updates the one row of the key in one statement, so two saves at once never add a second row. */
 export async function saveSetting(key: string, value: string, by: string) {
   const values = { value, updated_at: new Date().toISOString(), updated_by: by };
-  await currentDb().insert(settingsTable).values({ setting_key: key, ...values }).onConflictDoUpdate({ target: settingsTable.setting_key, set: values });
+
+  await currentDb()
+    .insert(settingsTable)
+    .values({ setting_key: key, ...values })
+    .onConflictDoUpdate({ target: settingsTable.setting_key, set: values });
 }
 
 /** The company's "today" mode; Remittance date unless an administrator chose another. */

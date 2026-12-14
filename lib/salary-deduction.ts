@@ -7,6 +7,11 @@
  * Added to remittance_methods by migration 0070. Safe in the browser.
  */
 export const SALARY_DEDUCTION = "Salary deduction";
-export const isSalaryDeduction = (name: unknown) => String(name ?? "").trim().toLowerCase() === SALARY_DEDUCTION.toLowerCase();
+
+export const isSalaryDeduction = (name: unknown) =>
+  String(name ?? "")
+    .trim()
+    .toLowerCase() === SALARY_DEDUCTION.toLowerCase();
+
 /** A slip whose entries are all paid by salary deduction (Finance approves it). */
 export const onlySalaryDeduction = (methods: string[]) => methods.length > 0 && methods.every(isSalaryDeduction);

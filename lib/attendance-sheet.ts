@@ -14,8 +14,20 @@ import { addDays } from "@/lib/manila-date";
  */
 
 export type SheetDayStatus =
-  | "Present" | "Late" | "Absent" | "Absent (system)" | "AWOL" | "Leave" | "Day Off" | "Not required"
-  | "No record" | "Not clocked in" | "Sunday" | "Non-working day" | "Upcoming" | "Before hire";
+  | "Present"
+  | "Late"
+  | "Absent"
+  | "Absent (system)"
+  | "AWOL"
+  | "Leave"
+  | "Day Off"
+  | "Not required"
+  | "No record"
+  | "Not clocked in"
+  | "Sunday"
+  | "Non-working day"
+  | "Upcoming"
+  | "Before hire";
 
 export type SheetDay = {
   date: string;
@@ -66,7 +78,14 @@ export type SheetSummary = {
   attendanceRate: number | null;
 };
 
-export type SheetEmployee = { id: string; name: string; branch: string; roles: string[]; status: string; dateHired: string };
+export type SheetEmployee = {
+  id: string;
+  name: string;
+  branch: string;
+  roles: string[];
+  status: string;
+  dateHired: string;
+};
 
 /** Notes on records copied from the paper attendance sheet (scripts/import-paper-attendance-20261015.mjs): time in only. */
 export const PAPER_SHEET_NOTE = "From the paper attendance sheet";
@@ -76,18 +95,46 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 export function emptySummary(): SheetSummary {
   return {
-    scheduledDays: 0, present: 0, lateDays: 0, lateMinutes: 0, undertimeDays: 0, undertimeMinutes: 0, overtimeHours: 0,
-    regularHours: 0, totalHours: 0, approvedLeave: 0, otherLeave: 0, absent: 0, systemAbsent: 0, awol: 0, dayOff: 0,
-    notRequired: 0, noRecord: 0, missingTimeOut: 0, restDayWork: 0, daysPayable: 0, attendanceRate: null,
+    scheduledDays: 0,
+    present: 0,
+    lateDays: 0,
+    lateMinutes: 0,
+    undertimeDays: 0,
+    undertimeMinutes: 0,
+    overtimeHours: 0,
+    regularHours: 0,
+    totalHours: 0,
+    approvedLeave: 0,
+    otherLeave: 0,
+    absent: 0,
+    systemAbsent: 0,
+    awol: 0,
+    dayOff: 0,
+    notRequired: 0,
+    noRecord: 0,
+    missingTimeOut: 0,
+    restDayWork: 0,
+    daysPayable: 0,
+    attendanceRate: null,
   };
 }
 
 /** Every day from `from` to `to` for one employee, with the period totals. */
-export function attendanceSheet({ employee, records, declaredDays, from, to, today, payLeave }: {
+export function attendanceSheet({
+  employee,
+  records,
+  declaredDays,
+  from,
+  to,
+  today,
+  payLeave,
+}: {
   employee: Pick<SheetEmployee, "branch" | "dateHired">;
   records: AttendanceRecord[];
   declaredDays: DeclaredDay[];
-  from: string; to: string; today: string;
+  from: string;
+  to: string;
+  today: string;
   /** Approved leave counts as days payable (lib/payroll.ts leavePolicyFor). */
   payLeave: boolean;
 }) {
@@ -100,14 +147,29 @@ export function attendanceSheet({ employee, records, declaredDays, from, to, tod
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const record = byDate.get(date) ?? null;
     const workingDay = isWorkingDay(date, calendar) && record?.status !== "Non-working Day";
+
     const day: SheetDay = {
-      date, weekday: WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()], workingDay, status: "No record",
-      branch: record?.branch ?? "", timeIn: record?.timeIn ?? "", timeOut: record?.timeOut ?? "",
-      regularHours: 0, totalHours: 0, overtimeHours: 0, lateMinutes: 0, undertimeMinutes: 0,
-      missingTimeOut: false, restDayWork: false,
-      leave: record?.status === "Leave" ? [record.leaveType || "Leave", record.leaveApprovalStatus].filter(Boolean).join(" · ") : "",
+      date,
+      weekday: WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()],
+      workingDay,
+      status: "No record",
+      branch: record?.branch ?? "",
+      timeIn: record?.timeIn ?? "",
+      timeOut: record?.timeOut ?? "",
+      regularHours: 0,
+      totalHours: 0,
+      overtimeHours: 0,
+      lateMinutes: 0,
+      undertimeMinutes: 0,
+      missingTimeOut: false,
+      restDayWork: false,
+      leave:
+        record?.status === "Leave"
+          ? [record.leaveType || "Leave", record.leaveApprovalStatus].filter(Boolean).join(" · ")
+          : "",
       notes: record?.notes ?? "",
     };
+
     days.push(day);
 
     if (record?.status === "Present" && record.timeIn) {
@@ -127,10 +189,17 @@ export function attendanceSheet({ employee, records, declaredDays, from, to, tod
       day.restDayWork = !workingDay;
     } else if (record) {
       const category = boardCategory(record, date, today);
-      day.status = record.status === "Non-working Day" ? "Non-working day"
-        : record.status === "Absent" && record.notes.startsWith("Absent by system") ? "Absent (system)"
-        : category === "On leave" ? "Leave" : category === "Not required" ? "Not required"
-        : (category as SheetDayStatus);
+
+      day.status =
+        record.status === "Non-working Day"
+          ? "Non-working day"
+          : record.status === "Absent" && record.notes.startsWith("Absent by system")
+            ? "Absent (system)"
+            : category === "On leave"
+              ? "Leave"
+              : category === "Not required"
+                ? "Not required"
+                : (category as SheetDayStatus);
     } else if (hired && date < hired) day.status = "Before hire";
     else if (!workingDay) day.status = day.weekday === "Sun" ? "Sunday" : "Non-working day";
     else if (date > today) day.status = "Upcoming";
@@ -138,9 +207,12 @@ export function attendanceSheet({ employee, records, declaredDays, from, to, tod
 
     // Totals: a day counts once it has passed (today counts only when worked), and never before the hire date.
     if (day.status === "Before hire" || day.status === "Upcoming") continue;
-    if (workingDay && date <= today && (date < today || day.status === "Present" || day.status === "Late")) summary.scheduledDays++;
+    if (workingDay && date <= today && (date < today || day.status === "Present" || day.status === "Late"))
+      summary.scheduledDays++;
+
     switch (day.status) {
-      case "Present": case "Late":
+      case "Present":
+      case "Late":
         summary.present++;
         if (day.lateMinutes > 0) summary.lateDays++;
         if (day.undertimeMinutes > 0) summary.undertimeDays++;
@@ -153,20 +225,37 @@ export function attendanceSheet({ employee, records, declaredDays, from, to, tod
         if (day.restDayWork) summary.restDayWork++;
         break;
       case "Leave":
-        if (record?.leaveApprovalStatus.toLowerCase() === "approved") summary.approvedLeave++; else summary.otherLeave++;
+        if (record?.leaveApprovalStatus.toLowerCase() === "approved") summary.approvedLeave++;
+        else summary.otherLeave++;
         break;
-      case "Absent": summary.absent++; break;
-      case "Absent (system)": summary.absent++; summary.systemAbsent++; break;
-      case "AWOL": summary.awol++; break;
-      case "Day Off": summary.dayOff++; break;
-      case "Not required": summary.notRequired++; break;
-      case "No record": if (workingDay && date < today) summary.noRecord++; break;
+      case "Absent":
+        summary.absent++;
+        break;
+      case "Absent (system)":
+        summary.absent++;
+        summary.systemAbsent++;
+        break;
+      case "AWOL":
+        summary.awol++;
+        break;
+      case "Day Off":
+        summary.dayOff++;
+        break;
+      case "Not required":
+        summary.notRequired++;
+        break;
+      case "No record":
+        if (workingDay && date < today) summary.noRecord++;
+        break;
     }
   }
 
   summary.daysPayable = summary.present + (payLeave ? summary.approvedLeave : 0);
   const expected = summary.scheduledDays - summary.dayOff - summary.notRequired - summary.approvedLeave;
-  summary.attendanceRate = expected > 0 ? Math.min(100, Math.round(((summary.present - summary.restDayWork) / expected) * 100)) : null;
+
+  summary.attendanceRate =
+    expected > 0 ? Math.min(100, Math.round(((summary.present - summary.restDayWork) / expected) * 100)) : null;
+
   return { days, summary };
 }
 
@@ -182,30 +271,46 @@ const clock = (time: string) => time.replace(/^0(?=\d:)/, "");
 
 export function gridCell(day: SheetDay): GridCell {
   switch (day.status) {
-    case "Present": case "Late":
+    case "Present":
+    case "Late":
       if (!day.timeIn) return { code: "P", tone: "present" };
       return { code: clock(day.timeIn), tone: day.status === "Late" ? "late" : "blank" };
-    case "Leave": return { code: "L", tone: "leave" };
-    case "Absent": case "Absent (system)": return { code: "A", tone: "absent" };
-    case "AWOL": return { code: "AWOL", tone: "absent" };
-    case "Day Off": return { code: "RD", tone: "rest" };
-    case "Not required": return { code: "NR", tone: "rest" };
-    case "No record": return day.workingDay ? { code: "ND", tone: "none" } : { code: "", tone: "closed" };
-    case "Sunday": case "Non-working day": return { code: "", tone: "closed" };
-    default: return { code: "", tone: "blank" };
+    case "Leave":
+      return { code: "L", tone: "leave" };
+    case "Absent":
+    case "Absent (system)":
+      return { code: "A", tone: "absent" };
+    case "AWOL":
+      return { code: "AWOL", tone: "absent" };
+    case "Day Off":
+      return { code: "RD", tone: "rest" };
+    case "Not required":
+      return { code: "NR", tone: "rest" };
+    case "No record":
+      return day.workingDay ? { code: "ND", tone: "none" } : { code: "", tone: "closed" };
+    case "Sunday":
+    case "Non-working day":
+      return { code: "", tone: "closed" };
+    default:
+      return { code: "", tone: "blank" };
   }
 }
 
 /** One row per employee for a summary table, and the grand totals. */
 export function sumSummaries(summaries: SheetSummary[]): SheetSummary {
   const total = emptySummary();
+
   for (const summary of summaries) {
     for (const key of Object.keys(total) as Array<keyof SheetSummary>) {
       if (key === "attendanceRate") continue;
       total[key] = round((total[key] as number) + (summary[key] as number));
     }
   }
+
   const expected = total.scheduledDays - total.dayOff - total.notRequired - total.approvedLeave;
-  total.attendanceRate = expected > 0 ? Math.min(100, Math.round(((total.present - total.restDayWork) / expected) * 100)) : null;
+
+  total.attendanceRate =
+    expected > 0 ? Math.min(100, Math.round(((total.present - total.restDayWork) / expected) * 100)) : null;
+
   return total;
 }

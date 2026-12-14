@@ -16,7 +16,11 @@ export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type Queryable = Database | Transaction;
 
 // Shared across route bundles and hot reloads, like the Sheets cache. Tests set dayongTestDb to an in-process PGlite.
-const shared = globalThis as typeof globalThis & { dayongDb?: Database; dayongTxDb?: Database; dayongTestDb?: Database };
+const shared = globalThis as typeof globalThis & {
+  dayongDb?: Database;
+  dayongTxDb?: Database;
+  dayongTestDb?: Database;
+};
 
 /**
  * Supabase's transaction pooler (DATABASE_URL, port 6543) does not support prepared statements, so they are off, and it
@@ -43,7 +47,15 @@ function connect(maxPipeline: number, max: number): Database {
   // it fire just as a query is sent ("CONNECTION_CLOSED"), so scripts may turn it off (0).
   const fallback = 20;
   const idle = Number(process.env.DAYONG_DB_IDLE_TIMEOUT ?? fallback);
-  const options = { prepare: false, max, max_pipeline: maxPipeline, idle_timeout: Number.isFinite(idle) ? idle : fallback, connect_timeout: 10 } as postgres.Options<Record<string, never>>;
+
+  const options = {
+    prepare: false,
+    max,
+    max_pipeline: maxPipeline,
+    idle_timeout: Number.isFinite(idle) ? idle : fallback,
+    connect_timeout: 10,
+  } as postgres.Options<Record<string, never>>;
+
   return drizzle(postgres(url, options), { schema }) as unknown as Database;
 }
 
@@ -73,12 +85,17 @@ export function inTransaction<T>(work: (tx: Transaction) => Promise<T>): Promise
   const open = activeTransaction.getStore();
   if (open) return work(open);
   const actor = currentEncoder();
+
   const attempt = async (retry: number): Promise<T> => {
     let started = false;
+
     try {
       return await transactionDb().transaction(async (tx) => {
         started = true;
-        if (actor) await tx.execute(sql`select set_config('app.user_id', ${actor.userId}, true), set_config('app.employee_id', ${actor.employeeId}, true), set_config('app.user_name', ${actor.name}, true)`);
+        if (actor)
+          await tx.execute(
+            sql`select set_config('app.user_id', ${actor.userId}, true), set_config('app.employee_id', ${actor.employeeId}, true), set_config('app.user_name', ${actor.name}, true)`,
+          );
         return activeTransaction.run(tx, () => work(tx));
       });
     } catch (error) {
@@ -89,6 +106,7 @@ export function inTransaction<T>(work: (tx: Transaction) => Promise<T>): Promise
       return attempt(retry + 1);
     }
   };
+
   return attempt(0).finally(() => {
     // Pages that still read through the Sheets layer (lib/google-sheets.ts) see this save at once.
     (globalThis as { dayongSheetsCacheV3?: { invalidate: () => void } }).dayongSheetsCacheV3?.invalidate();
@@ -104,19 +122,35 @@ const POOLER_RETRY_MS = [500, 1000, 2000, 3000, 4000, 5000];
 /** True when Supabase's pooler refused the connection because every client slot was taken ("EMAXCONN"). */
 export function isPoolerFull(error: unknown) {
   const failure = ((error as { cause?: unknown })?.cause ?? error ?? {}) as { message?: string };
-  return /EMAXCONN|max client connections/i.test(`${failure.message ?? ""} ${(error as { message?: string })?.message ?? ""}`);
+  return /EMAXCONN|max client connections/i.test(
+    `${failure.message ?? ""} ${(error as { message?: string })?.message ?? ""}`,
+  );
 }
 
 /** PostgreSQL's code for a unique-rule violation, e.g. an OR number already used by another posted collection. */
 export const UNIQUE_VIOLATION = "23505";
+
 /** True when `error` (or the driver error it wraps) broke a unique rule, optionally a specific one by index name. */
 export function isUniqueViolation(error: unknown, indexName?: string) {
-  const failure = ((error as { cause?: unknown })?.cause ?? error ?? {}) as { code?: string; constraint_name?: string; constraint?: string };
-  return failure.code === UNIQUE_VIOLATION && (!indexName || failure.constraint_name === indexName || failure.constraint === indexName);
+  const failure = ((error as { cause?: unknown })?.cause ?? error ?? {}) as {
+    code?: string;
+    constraint_name?: string;
+    constraint?: string;
+  };
+
+  return (
+    failure.code === UNIQUE_VIOLATION &&
+    (!indexName || failure.constraint_name === indexName || failure.constraint === indexName)
+  );
 }
 
 /** The encoded_by_* and encoded_at columns for a new row: the signed-in user of this save, or blank outside a save. */
 export function encodedBy() {
   const actor = currentEncoder();
-  return { encoded_by_user_id: actor?.userId ?? null, encoded_by_employee_id: actor?.employeeId ?? null, encoded_by_name: actor?.name ?? null, encoded_at: actor?.encodedAt ?? new Date().toISOString() };
+  return {
+    encoded_by_user_id: actor?.userId ?? null,
+    encoded_by_employee_id: actor?.employeeId ?? null,
+    encoded_by_name: actor?.name ?? null,
+    encoded_at: actor?.encodedAt ?? new Date().toISOString(),
+  };
 }

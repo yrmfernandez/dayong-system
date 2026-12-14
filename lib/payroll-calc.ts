@@ -31,12 +31,24 @@ export type PayrollSettings = {
 };
 
 export const defaultPayrollSettings: PayrollSettings = {
-  baseMethod: "attendance", includeOvertime: true, deductLate: true, deductUndertime: true,
+  baseMethod: "attendance",
+  includeOvertime: true,
+  deductLate: true,
+  deductUndertime: true,
   // Leave is not paid unless Payroll says so (owner, November 5, 2026).
-  payApprovedLeave: false, deductAbsences: true, includeCommissions: true,
+  payApprovedLeave: false,
+  deductAbsences: true,
+  includeCommissions: true,
 };
 
-export type AttendanceDay = { status: string; overtimeHours: number; lateMinutes: number; undertimeMinutes: number; leaveApprovalStatus: string };
+export type AttendanceDay = {
+  status: string;
+  overtimeHours: number;
+  lateMinutes: number;
+  undertimeMinutes: number;
+  leaveApprovalStatus: string;
+};
+
 export type CommissionItem = { id: string; netCommission: number };
 
 export type PayrollLine = {
@@ -64,7 +76,14 @@ export type PayrollLine = {
   earnedIncentive: number;
 };
 
-export type Adjustment = { id: string; employeeId: string; kind: "Addition" | "Deduction"; category: string; amount: number; reason: string };
+export type Adjustment = {
+  id: string;
+  employeeId: string;
+  kind: "Addition" | "Deduction";
+  category: string;
+  amount: number;
+  reason: string;
+};
 
 /** A deduction for the employee's own enrollment in a company program; it names the program in its reason. */
 export const COMPANY_PROGRAM_CATEGORY = "Company program";
@@ -72,13 +91,29 @@ export const COMPANY_PROGRAM_CATEGORY = "Company program";
 // Categories offered per kind. Older rows may hold retired names ("Loan repayment", "Other") and still display as recorded.
 export const ADJUSTMENT_CATEGORIES = {
   Addition: [
-    "Performance bonus", "Sales / production bonus", "13th month pay", "Holiday / special day pay", "Allowance",
-    "Attendance incentive", "Salary adjustment / back pay", "Management discretion", "Other addition",
+    "Performance bonus",
+    "Sales / production bonus",
+    "13th month pay",
+    "Holiday / special day pay",
+    "Allowance",
+    "Attendance incentive",
+    "Salary adjustment / back pay",
+    "Management discretion",
+    "Other addition",
   ],
   Deduction: [
-    "SSS contribution", "PhilHealth contribution", "Pag-IBIG (HDMF) contribution", "Withholding tax",
-    "SSS loan", "Pag-IBIG loan", COMPANY_PROGRAM_CATEGORY, "Cash advance", "Company loan repayment",
-    "Shortage / accountability", "Attendance deduction", "Other deduction",
+    "SSS contribution",
+    "PhilHealth contribution",
+    "Pag-IBIG (HDMF) contribution",
+    "Withholding tax",
+    "SSS loan",
+    "Pag-IBIG loan",
+    COMPANY_PROGRAM_CATEGORY,
+    "Cash advance",
+    "Company loan repayment",
+    "Shortage / accountability",
+    "Attendance deduction",
+    "Other deduction",
   ],
 } as const satisfies Record<Adjustment["kind"], readonly string[]>;
 
@@ -86,13 +121,15 @@ const centavos = (value: number) => Math.round(value * 100) / 100;
 
 export function dailyRateOf(profile: Pick<PayProfile, "baseType" | "baseRate">) {
   if (profile.baseType === "daily") return centavos(profile.baseRate);
-  if (profile.baseType === "monthly") return centavos(profile.baseRate * 12 / WORKING_DAYS_PER_YEAR);
+  if (profile.baseType === "monthly") return centavos((profile.baseRate * 12) / WORKING_DAYS_PER_YEAR);
   return 0;
 }
 
 /** Monday–Saturday dates between from and to (inclusive, YYYY-MM-DD). */
 export function scheduledWorkingDays(from: string, to: string) {
-  const start = new Date(`${from}T00:00:00Z`), end = new Date(`${to}T00:00:00Z`);
+  const start = new Date(`${from}T00:00:00Z`),
+    end = new Date(`${to}T00:00:00Z`);
+
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return 0;
   let days = 0;
   for (const day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) if (day.getUTCDay() !== 0) days++;
@@ -100,21 +137,38 @@ export function scheduledWorkingDays(from: string, to: string) {
 }
 
 export function computePayrollLine(input: {
-  employeeId: string; employeeName: string; roles: string;
-  profile: PayProfile; attendance: AttendanceDay[]; commissions: CommissionItem[]; earnedIncentive: number;
-  settings: PayrollSettings; from: string; to: string;
+  employeeId: string;
+  employeeName: string;
+  roles: string;
+  profile: PayProfile;
+  attendance: AttendanceDay[];
+  commissions: CommissionItem[];
+  earnedIncentive: number;
+  settings: PayrollSettings;
+  from: string;
+  to: string;
 }): PayrollLine {
   const { profile, attendance, settings } = input;
   const hasBase = profile.baseType !== "none" && profile.baseRate > 0;
   const dailyRate = hasBase ? dailyRateOf(profile) : 0;
   const hourlyRate = hasBase && profile.hoursPerDay > 0 ? dailyRate / profile.hoursPerDay : 0;
   const present = attendance.filter((day) => day.status === "Present");
-  const approvedLeave = attendance.filter((day) => day.status === "Leave" && day.leaveApprovalStatus.toLowerCase() === "approved").length;
-  const unpaidLeave = attendance.filter((day) => day.status === "Leave").length - (settings.payApprovedLeave ? approvedLeave : 0);
+
+  const approvedLeave = attendance.filter(
+    (day) => day.status === "Leave" && day.leaveApprovalStatus.toLowerCase() === "approved",
+  ).length;
+
+  const unpaidLeave =
+    attendance.filter((day) => day.status === "Leave").length - (settings.payApprovedLeave ? approvedLeave : 0);
+
   const absences = attendance.filter((day) => day.status === "Absent" || day.status === "AWOL").length;
   const leaveDays = settings.payApprovedLeave ? approvedLeave : 0;
 
-  let daysPaid = 0, basePay = 0, absentDays = 0, absenceDeduction = 0;
+  let daysPaid = 0,
+    basePay = 0,
+    absentDays = 0,
+    absenceDeduction = 0;
+
   if (hasBase && settings.baseMethod === "attendance") {
     daysPaid = present.length + leaveDays;
     basePay = daysPaid * dailyRate;
@@ -131,17 +185,28 @@ export function computePayrollLine(input: {
   const lateMinutes = present.reduce((sum, day) => sum + day.lateMinutes, 0);
   const undertimeMinutes = present.reduce((sum, day) => sum + day.undertimeMinutes, 0);
   const overtimePay = hasBase && settings.includeOvertime ? overtimeHours * hourlyRate * profile.overtimeMultiplier : 0;
-  const lateDeduction = hasBase && settings.deductLate ? lateMinutes * hourlyRate / 60 : 0;
-  const undertimeDeduction = hasBase && settings.deductUndertime ? undertimeMinutes * hourlyRate / 60 : 0;
+  const lateDeduction = hasBase && settings.deductLate ? (lateMinutes * hourlyRate) / 60 : 0;
+  const undertimeDeduction = hasBase && settings.deductUndertime ? (undertimeMinutes * hourlyRate) / 60 : 0;
   const commissions = profile.commissionEligible && settings.includeCommissions ? input.commissions : [];
 
   return {
-    employeeId: input.employeeId, employeeName: input.employeeName, roles: input.roles,
-    baseType: profile.baseType, baseRate: centavos(profile.baseRate), dailyRate, hourlyRate: centavos(hourlyRate),
-    daysPaid, leaveDays, absentDays, basePay: centavos(basePay),
-    overtimeHours, overtimePay: centavos(overtimePay),
-    lateMinutes, lateDeduction: centavos(lateDeduction),
-    undertimeMinutes, undertimeDeduction: centavos(undertimeDeduction),
+    employeeId: input.employeeId,
+    employeeName: input.employeeName,
+    roles: input.roles,
+    baseType: profile.baseType,
+    baseRate: centavos(profile.baseRate),
+    dailyRate,
+    hourlyRate: centavos(hourlyRate),
+    daysPaid,
+    leaveDays,
+    absentDays,
+    basePay: centavos(basePay),
+    overtimeHours,
+    overtimePay: centavos(overtimePay),
+    lateMinutes,
+    lateDeduction: centavos(lateDeduction),
+    undertimeMinutes,
+    undertimeDeduction: centavos(undertimeDeduction),
     absenceDeduction: centavos(absenceDeduction),
     commission: centavos(commissions.reduce((sum, item) => sum + item.netCommission, 0)),
     commissionIds: commissions.map((item) => item.id),
@@ -152,16 +217,41 @@ export function computePayrollLine(input: {
 /** Earnings, deductions, and net pay for one line including its adjustments. Net pay never goes below zero. */
 export function lineTotals(line: PayrollLine, adjustments: Adjustment[]) {
   const own = adjustments.filter((item) => item.employeeId === line.employeeId);
-  const additions = centavos(own.filter((item) => item.kind === "Addition").reduce((sum, item) => sum + item.amount, 0));
-  const adjustmentDeductions = centavos(own.filter((item) => item.kind === "Deduction").reduce((sum, item) => sum + item.amount, 0));
+
+  const additions = centavos(
+    own.filter((item) => item.kind === "Addition").reduce((sum, item) => sum + item.amount, 0),
+  );
+
+  const adjustmentDeductions = centavos(
+    own.filter((item) => item.kind === "Deduction").reduce((sum, item) => sum + item.amount, 0),
+  );
+
   const gross = centavos(line.basePay + line.overtimePay + line.commission + additions);
-  const deductions = centavos(line.lateDeduction + line.undertimeDeduction + line.absenceDeduction + adjustmentDeductions);
-  return { additions, adjustmentDeductions, gross, deductions, net: Math.max(0, centavos(gross - deductions)), shortfall: Math.max(0, centavos(deductions - gross)) };
+
+  const deductions = centavos(
+    line.lateDeduction + line.undertimeDeduction + line.absenceDeduction + adjustmentDeductions,
+  );
+
+  return {
+    additions,
+    adjustmentDeductions,
+    gross,
+    deductions,
+    net: Math.max(0, centavos(gross - deductions)),
+    shortfall: Math.max(0, centavos(deductions - gross)),
+  };
 }
 
 export function runTotals(lines: PayrollLine[], adjustments: Adjustment[]) {
-  return lines.reduce((sum, line) => {
-    const totals = lineTotals(line, adjustments);
-    return { gross: centavos(sum.gross + totals.gross), deductions: centavos(sum.deductions + totals.deductions), net: centavos(sum.net + totals.net) };
-  }, { gross: 0, deductions: 0, net: 0 });
+  return lines.reduce(
+    (sum, line) => {
+      const totals = lineTotals(line, adjustments);
+      return {
+        gross: centavos(sum.gross + totals.gross),
+        deductions: centavos(sum.deductions + totals.deductions),
+        net: centavos(sum.net + totals.net),
+      };
+    },
+    { gross: 0, deductions: 0, net: 0 },
+  );
 }

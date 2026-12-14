@@ -30,7 +30,12 @@ export function applyTheme(preference: ThemePreference) {
 }
 
 export function setTheme(preference: ThemePreference) {
-  try { localStorage.setItem(THEME_KEY, preference); } catch { /* keep the in-memory choice */ }
+  try {
+    localStorage.setItem(THEME_KEY, preference);
+  } catch {
+    /* keep the in-memory choice */
+  }
+
   applyTheme(preference);
   window.dispatchEvent(new Event(changeEvent));
 }
@@ -38,9 +43,21 @@ export function setTheme(preference: ThemePreference) {
 /** Keeps the page in sync with the saved choice, the OS setting (for "system"), other tabs, and printing. */
 export function watchTheme(onChange: (preference: ThemePreference) => void) {
   const media = window.matchMedia("(prefers-color-scheme: dark)");
-  const sync = () => { const preference = readTheme(); applyTheme(preference); onChange(preference); };
-  const onStorage = (event: StorageEvent) => { if (event.key === THEME_KEY) sync(); };
-  const onSystem = () => { if (readTheme() === "system") sync(); };
+
+  const sync = () => {
+    const preference = readTheme();
+    applyTheme(preference);
+    onChange(preference);
+  };
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === THEME_KEY) sync();
+  };
+
+  const onSystem = () => {
+    if (readTheme() === "system") sync();
+  };
+
   // Reports print on white paper regardless of the screen theme.
   const beforePrint = () => document.documentElement.classList.remove("dark");
   const afterPrint = () => applyTheme(readTheme());
@@ -50,6 +67,7 @@ export function watchTheme(onChange: (preference: ThemePreference) => void) {
   window.addEventListener("beforeprint", beforePrint);
   window.addEventListener("afterprint", afterPrint);
   sync();
+
   return () => {
     window.removeEventListener(changeEvent, sync);
     window.removeEventListener("storage", onStorage);

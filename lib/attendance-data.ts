@@ -3,13 +3,8 @@ import { and, asc, between, eq, isNull, type SQL } from "drizzle-orm";
 import { currentDb, encodedBy, getDb, schema } from "@/lib/db";
 import { currentEncoder } from "@/lib/encoder-context";
 
-import type {
-  AttendanceStatus,
-} from "@/lib/attendance";
-import {
-  SCHEDULED_TIME_IN,
-  SCHEDULED_TIME_OUT,
-} from "@/lib/attendance";
+import type { AttendanceStatus } from "@/lib/attendance";
+import { SCHEDULED_TIME_IN, SCHEDULED_TIME_OUT } from "@/lib/attendance";
 
 /*
  * Attendance records, read and written directly in the attendance table (owner, October 24, 2026; upgrade #6). Updates
@@ -45,7 +40,8 @@ export type AttendanceRecord = {
  * so lookups by date keep working for old and new rows.
  */
 export function sheetDateText(value: unknown) {
-  if (typeof value === "number" && Number.isFinite(value)) return new Date(Date.UTC(1899, 11, 30) + Math.round(value) * 86400000).toISOString().slice(0, 10);
+  if (typeof value === "number" && Number.isFinite(value))
+    return new Date(Date.UTC(1899, 11, 30) + Math.round(value) * 86400000).toISOString().slice(0, 10);
   const text = String(value ?? "").trim();
   const dayFirst = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
   if (dayFirst) return `${dayFirst[3]}-${dayFirst[2].padStart(2, "0")}-${dayFirst[1].padStart(2, "0")}`;
@@ -54,18 +50,28 @@ export function sheetDateText(value: unknown) {
 }
 
 export function sheetTimeText(value: unknown) {
-  const numeric = typeof value === "number" ? value : /^\d*\.\d+$|^0$/.test(String(value ?? "").trim()) ? Number(value) : NaN;
+  const numeric =
+    typeof value === "number" ? value : /^\d*\.\d+$|^0$/.test(String(value ?? "").trim()) ? Number(value) : NaN;
+
   if (Number.isFinite(numeric)) {
     const minutes = Math.round((numeric % 1) * 1440) % 1440;
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
+
   const match = /^(\d{1,2}):(\d{2})/.exec(String(value ?? "").trim());
   return match ? `${match[1].padStart(2, "0")}:${match[2]}` : "";
 }
 
 const statusOf = (value: unknown): AttendanceStatus => {
   const status = String(value ?? "").trim();
-  return status === "Leave" || status === "Absent" || status === "AWOL" || status === "Non-working Day" || status === "Day Off" || status === "Not Required" ? status : "Present";
+  return status === "Leave" ||
+    status === "Absent" ||
+    status === "AWOL" ||
+    status === "Non-working Day" ||
+    status === "Day Off" ||
+    status === "Not Required"
+    ? status
+    : "Present";
 };
 
 function readAttendanceRow(row: unknown[]): AttendanceRecord {
@@ -97,12 +103,33 @@ function readAttendanceRow(row: unknown[]): AttendanceRecord {
  */
 export const SYSTEM_EMPLOYEE = "SYSTEM";
 const employeeIdValue = (employeeId: string) => (employeeId === SYSTEM_EMPLOYEE ? null : employeeId);
+
 export const employeeIs = (employeeId: string) =>
   employeeId === SYSTEM_EMPLOYEE ? isNull(attendanceTable.employee_id) : eq(attendanceTable.employee_id, employeeId);
 
 type AttendanceRow = typeof attendanceTable.$inferSelect;
-const toRecord = (row: AttendanceRow) => readAttendanceRow([row.attendance_id, row.employee_id ?? SYSTEM_EMPLOYEE, row.attendance_date, row.branch, row.scheduled_time_in, row.scheduled_time_out, row.time_in, row.time_out,
-  row.worked_hours, row.overtime_hours, row.attendance_status, row.late_minutes, row.undertime_minutes, row.leave_type, row.leave_approval_status, row.notes, row.created_at, row.updated_at]);
+
+const toRecord = (row: AttendanceRow) =>
+  readAttendanceRow([
+    row.attendance_id,
+    row.employee_id ?? SYSTEM_EMPLOYEE,
+    row.attendance_date,
+    row.branch,
+    row.scheduled_time_in,
+    row.scheduled_time_out,
+    row.time_in,
+    row.time_out,
+    row.worked_hours,
+    row.overtime_hours,
+    row.attendance_status,
+    row.late_minutes,
+    row.undertime_minutes,
+    row.leave_type,
+    row.leave_approval_status,
+    row.notes,
+    row.created_at,
+    row.updated_at,
+  ]);
 
 /** Attendance rows matching `where` (all when omitted), in the order they were added. */
 async function attendanceRows(where?: SQL) {
@@ -110,13 +137,26 @@ async function attendanceRows(where?: SQL) {
 }
 
 const blankToNull = (value: string) => (value ? value : null);
+
 function attendanceValues(record: AttendanceRecord) {
   return {
-    employee_id: employeeIdValue(record.employeeId), attendance_date: record.attendanceDate, branch: blankToNull(record.branch),
-    scheduled_time_in: blankToNull(record.scheduledTimeIn), scheduled_time_out: blankToNull(record.scheduledTimeOut), time_in: blankToNull(record.timeIn), time_out: blankToNull(record.timeOut),
-    worked_hours: record.workedHours, overtime_hours: record.overtimeHours, attendance_status: record.status, late_minutes: record.lateMinutes, undertime_minutes: record.undertimeMinutes,
-    leave_type: blankToNull(record.leaveType), leave_approval_status: blankToNull(record.leaveApprovalStatus), notes: blankToNull(record.notes),
-    created_at: blankToNull(record.createdAt), updated_at: blankToNull(record.updatedAt),
+    employee_id: employeeIdValue(record.employeeId),
+    attendance_date: record.attendanceDate,
+    branch: blankToNull(record.branch),
+    scheduled_time_in: blankToNull(record.scheduledTimeIn),
+    scheduled_time_out: blankToNull(record.scheduledTimeOut),
+    time_in: blankToNull(record.timeIn),
+    time_out: blankToNull(record.timeOut),
+    worked_hours: record.workedHours,
+    overtime_hours: record.overtimeHours,
+    attendance_status: record.status,
+    late_minutes: record.lateMinutes,
+    undertime_minutes: record.undertimeMinutes,
+    leave_type: blankToNull(record.leaveType),
+    leave_approval_status: blankToNull(record.leaveApprovalStatus),
+    notes: blankToNull(record.notes),
+    created_at: blankToNull(record.createdAt),
+    updated_at: blankToNull(record.updatedAt),
   };
 }
 
@@ -131,21 +171,25 @@ export async function getAttendanceForEmployeeDate(
   return row ? { record: toRecord(row), rowNumber: row.row_seq } : { record: null, rowNumber: null };
 }
 
-export async function addAttendanceRecord(
-  record: AttendanceRecord,
-) {
+export async function addAttendanceRecord(record: AttendanceRecord) {
   await addAttendanceRecords([record]);
 }
 
 /** Every record dated `attendanceDate` with its row number, read once (bulk marking on the attendance board). */
 export async function getAttendanceRowsForDate(attendanceDate: string) {
-  return (await attendanceRows(eq(attendanceTable.attendance_date, attendanceDate))).map((row) => ({ record: toRecord(row), rowNumber: row.row_seq }));
+  return (await attendanceRows(eq(attendanceTable.attendance_date, attendanceDate))).map((row) => ({
+    record: toRecord(row),
+    rowNumber: row.row_seq,
+  }));
 }
 
 /** Inserts several records in one statement (the system's end-of-day absences). */
 export async function addAttendanceRecords(records: AttendanceRecord[]) {
   if (!records.length) return;
-  await currentDb().insert(attendanceTable).values(records.map((record) => ({ attendance_id: record.id, ...attendanceValues(record), ...encodedBy() })));
+
+  await currentDb()
+    .insert(attendanceTable)
+    .values(records.map((record) => ({ attendance_id: record.id, ...attendanceValues(record), ...encodedBy() })));
 }
 
 /** Every record dated within the range, SYSTEM rows included. */
@@ -154,27 +198,34 @@ export async function getAllAttendanceForRange(dateFrom: string, dateTo: string)
 }
 
 /** Saves the record by its ID (`_rowNumber` is only the found marker the lookups returned). Who changed it is kept. */
-export async function updateAttendanceRecord(
-  _rowNumber: number,
-  record: AttendanceRecord,
-) {
+export async function updateAttendanceRecord(_rowNumber: number, record: AttendanceRecord) {
   void _rowNumber;
   const actor = currentEncoder();
-  const updated = await currentDb().update(attendanceTable).set({ ...attendanceValues(record),
-    ...(actor ? { updated_by_user_id: actor.userId, updated_by_employee_id: actor.employeeId, updated_by_name: actor.name } : {}) })
-    .where(eq(attendanceTable.attendance_id, record.id)).returning({ id: attendanceTable.attendance_id });
+
+  const updated = await currentDb()
+    .update(attendanceTable)
+    .set({
+      ...attendanceValues(record),
+      ...(actor
+        ? { updated_by_user_id: actor.userId, updated_by_employee_id: actor.employeeId, updated_by_name: actor.name }
+        : {}),
+    })
+    .where(eq(attendanceTable.attendance_id, record.id))
+    .returning({ id: attendanceTable.attendance_id });
+
   if (!updated.length) throw new Error("That attendance record no longer exists. Reload the page.");
 }
 
-export async function getAttendanceRecordsForDate(
-  attendanceDate: string,
-): Promise<AttendanceRecord[]> {
+export async function getAttendanceRecordsForDate(attendanceDate: string): Promise<AttendanceRecord[]> {
   return (await attendanceRows(eq(attendanceTable.attendance_date, attendanceDate))).map(toRecord);
 }
 
 /** The administrator's non-working day declarations (SYSTEM control rows) dated within the range, oldest first. */
 export async function getNonWorkingDayRecords(dateFrom: string, dateTo: string): Promise<AttendanceRecord[]> {
-  return (await attendanceRows(and(employeeIs(SYSTEM_EMPLOYEE), between(attendanceTable.attendance_date, dateFrom, dateTo)))).map(toRecord)
+  return (
+    await attendanceRows(and(employeeIs(SYSTEM_EMPLOYEE), between(attendanceTable.attendance_date, dateFrom, dateTo)))
+  )
+    .map(toRecord)
     .filter((record) => record.status === "Non-working Day")
     .sort((first, second) => first.attendanceDate.localeCompare(second.attendanceDate));
 }
@@ -184,36 +235,70 @@ export async function getNonWorkingDayRecords(dateFrom: string, dateTo: string):
  * Non-working Day with no hours, and the original times are kept in its notes. `branches` limits it to clock-ins
  * recorded at those branch names; null covers every branch. Returns how many were cancelled.
  */
-export async function cancelClockInsForNonWorkingDay(attendanceDate: string, reason: string, by: string, branches: Set<string> | null = null) {
+export async function cancelClockInsForNonWorkingDay(
+  attendanceDate: string,
+  reason: string,
+  by: string,
+  branches: Set<string> | null = null,
+) {
   const rows = await attendanceRows(eq(attendanceTable.attendance_date, attendanceDate));
   const timestamp = new Date().toISOString();
   let cancelled = 0;
+
   for (const row of rows) {
     const record = toRecord(row);
-    if (record.employeeId === "SYSTEM" || record.attendanceDate !== attendanceDate || record.status !== "Present" || !record.timeIn) continue;
+    if (
+      record.employeeId === "SYSTEM" ||
+      record.attendanceDate !== attendanceDate ||
+      record.status !== "Present" ||
+      !record.timeIn
+    )
+      continue;
     if (branches && !branches.has(record.branch)) continue;
     const note = `Clock-in ${record.timeIn}${record.timeOut ? `-${record.timeOut}` : ""} cancelled by ${by}: non-working day (${reason})`;
+
     await updateAttendanceRecord(row.row_seq, {
-      ...record, timeIn: "", timeOut: "", workedHours: 0, overtimeHours: 0, status: "Non-working Day", lateMinutes: 0, undertimeMinutes: 0,
-      notes: [record.notes, note].filter(Boolean).join(" | "), updatedAt: timestamp,
+      ...record,
+      timeIn: "",
+      timeOut: "",
+      workedHours: 0,
+      overtimeHours: 0,
+      status: "Non-working Day",
+      lateMinutes: 0,
+      undertimeMinutes: 0,
+      notes: [record.notes, note].filter(Boolean).join(" | "),
+      updatedAt: timestamp,
     });
+
     cancelled++;
   }
+
   return cancelled;
 }
 
-export async function getAttendanceRecordsForRange(
-  dateFrom: string,
-  dateTo: string,
-): Promise<AttendanceRecord[]> {
+export async function getAttendanceRecordsForRange(dateFrom: string, dateTo: string): Promise<AttendanceRecord[]> {
   // One record per employee per day: if two servers ever closed the same day at once, a repeated system absence must
   // not be counted twice. A record anyone else wrote wins over a system absence.
   const byDay = new Map<string, AttendanceRecord>();
-  for (const record of (await attendanceRows(between(attendanceTable.attendance_date, dateFrom, dateTo))).map(toRecord)) {
-    if (!record.employeeId || record.employeeId === "SYSTEM" || record.attendanceDate < dateFrom || record.attendanceDate > dateTo) continue;
-    const key = `${record.employeeId}|${record.attendanceDate}`, kept = byDay.get(key);
-    if (!kept || (kept.notes.startsWith("Absent by system") && !record.notes.startsWith("Absent by system"))) byDay.set(key, record);
+
+  for (const record of (await attendanceRows(between(attendanceTable.attendance_date, dateFrom, dateTo))).map(
+    toRecord,
+  )) {
+    if (
+      !record.employeeId ||
+      record.employeeId === "SYSTEM" ||
+      record.attendanceDate < dateFrom ||
+      record.attendanceDate > dateTo
+    )
+      continue;
+
+    const key = `${record.employeeId}|${record.attendanceDate}`,
+      kept = byDay.get(key);
+
+    if (!kept || (kept.notes.startsWith("Absent by system") && !record.notes.startsWith("Absent by system")))
+      byDay.set(key, record);
   }
+
   return [...byDay.values()].sort((first, second) => second.attendanceDate.localeCompare(first.attendanceDate));
 }
 
@@ -221,30 +306,36 @@ export async function getAttendanceRecordsForRange(
  * One employee's records in a date range, read straight from the database with the employee/date index (a year is
  * one small query, not a read of the whole Attendance table). Same one-record-per-day rule as getAttendanceRecordsForRange.
  */
-export async function getEmployeeAttendance(employeeId: string, dateFrom: string, dateTo: string): Promise<AttendanceRecord[]> {
+export async function getEmployeeAttendance(
+  employeeId: string,
+  dateFrom: string,
+  dateTo: string,
+): Promise<AttendanceRecord[]> {
   const a = attendanceTable;
-  const rows = await getDb().select().from(a).where(and(eq(a.employee_id, employeeId), between(a.attendance_date, dateFrom, dateTo))).orderBy(asc(a.row_seq));
+
+  const rows = await getDb()
+    .select()
+    .from(a)
+    .where(and(eq(a.employee_id, employeeId), between(a.attendance_date, dateFrom, dateTo)))
+    .orderBy(asc(a.row_seq));
+
   const byDay = new Map<string, AttendanceRecord>();
+
   for (const row of rows) {
     const record = toRecord(row);
     const kept = byDay.get(record.attendanceDate);
-    if (!kept || (kept.notes.startsWith("Absent by system") && !record.notes.startsWith("Absent by system"))) byDay.set(record.attendanceDate, record);
+    if (!kept || (kept.notes.startsWith("Absent by system") && !record.notes.startsWith("Absent by system")))
+      byDay.set(record.attendanceDate, record);
   }
+
   return [...byDay.values()];
 }
 
-function getWorkingDatesInRange(
-  startDate: string,
-  endDate: string,
-) {
+function getWorkingDatesInRange(startDate: string, endDate: string) {
   const start = new Date(`${startDate}T00:00:00Z`);
   const end = new Date(`${endDate}T00:00:00Z`);
 
-  if (
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime()) ||
-    start > end
-  ) {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
     throw new Error("The leave date range is invalid.");
   }
 
@@ -277,15 +368,8 @@ export async function recordApprovedLeaveAttendance({
 }) {
   const timestamp = new Date().toISOString();
 
-  for (const attendanceDate of getWorkingDatesInRange(
-    startDate,
-    endDate,
-  )) {
-    const { record, rowNumber } =
-      await getAttendanceForEmployeeDate(
-        employeeId,
-        attendanceDate,
-      );
+  for (const attendanceDate of getWorkingDatesInRange(startDate, endDate)) {
+    const { record, rowNumber } = await getAttendanceForEmployeeDate(employeeId, attendanceDate);
 
     // Never replace a day where the employee has already clocked in or out.
     if (record?.timeIn || record?.timeOut) {
@@ -293,9 +377,7 @@ export async function recordApprovedLeaveAttendance({
     }
 
     const leaveRecord: AttendanceRecord = {
-      id:
-        record?.id ||
-        `ATT-${employeeId}-${attendanceDate}`,
+      id: record?.id || `ATT-${employeeId}-${attendanceDate}`,
       employeeId,
       attendanceDate,
       branch: record?.branch || "",

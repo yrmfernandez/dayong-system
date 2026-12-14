@@ -12,12 +12,8 @@ import {
   type AttendanceRecord,
   updateAttendanceRecord,
 } from "@/lib/attendance-data";
-import {
-  carriedNotRequired,
-  getPhilippineDate,
-  SCHEDULED_TIME_IN,
-  SCHEDULED_TIME_OUT,
-} from "@/lib/attendance";
+
+import { carriedNotRequired, getPhilippineDate, SCHEDULED_TIME_IN, SCHEDULED_TIME_OUT } from "@/lib/attendance";
 import { closureCovers, employeeAttendanceBranches, getClosures } from "@/lib/attendance-calendar";
 import { canManageAttendance } from "@/lib/auth-server";
 import { isMarkStatus } from "@/lib/attendance-board";
@@ -66,6 +62,7 @@ export async function GET(request: Request) {
 
     await closeFinishedAttendanceDaysQuietly();
     const weekBefore = new Date(Date.parse(`${attendanceDate}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
+
     const [employees, records, closures, branches, register, waiting, earlier] = await Promise.all([
       getActiveAttendanceEmployees(),
       getAttendanceRecordsForDate(attendanceDate),
@@ -77,13 +74,12 @@ export async function GET(request: Request) {
       // The week before, to show whose No attendance needed carries over to this date (lib/attendance.ts).
       getAttendanceRecordsForRange(weekBefore, attendanceDate),
     ]);
+
     const carried = carriedNotRequired(earlier, attendanceDate);
     // Operational roles, for the review's role filter.
     const rolesOf = new Map(register.map((employee) => [employee.id, employee.roles]));
     const closure = closures[0] ?? null;
-    const recordsByEmployee = new Map(
-      records.map((record) => [record.employeeId, record]),
-    );
+    const recordsByEmployee = new Map(records.map((record) => [record.employeeId, record]));
     // Where each clock-in was made, against the branch's saved location (lib/clock-in-checks.ts).
     const checks = await getClockInChecks(records.filter((record) => record.timeIn).map((record) => record.id));
 
@@ -101,7 +97,9 @@ export async function GET(request: Request) {
           closed: Boolean(closure && closureCovers(closure, branch)),
           // Recorded Absent by the system at the end of the day because nobody marked the employee.
           systemAbsent: isSystemAbsence(recordsByEmployee.get(employee.employeeId)),
-          carriesNotRequired: recordsByEmployee.has(employee.employeeId) ? null : carried.get(employee.employeeId) ?? null,
+          carriesNotRequired: recordsByEmployee.has(employee.employeeId)
+            ? null
+            : (carried.get(employee.employeeId) ?? null),
           record: recordsByEmployee.get(employee.employeeId) ?? null,
           locationCheck: checks.get(recordsByEmployee.get(employee.employeeId)?.id ?? "") ?? null,
         };
@@ -133,26 +131,18 @@ export const POST = withEncoder(async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const employeeId =
-      typeof body.employeeId === "string"
-        ? body.employeeId.trim()
-        : "";
-    const attendanceDate =
-      typeof body.attendanceDate === "string"
-        ? body.attendanceDate.trim()
-        : "";
+    const employeeId = typeof body.employeeId === "string" ? body.employeeId.trim() : "";
+    const attendanceDate = typeof body.attendanceDate === "string" ? body.attendanceDate.trim() : "";
     // Day Off: an administrator gives the employee the day off; Not Required: the employee need not clock in that day
     // (e.g. MAS in the field). Neither is counted as absent in payroll.
     const status = isMarkStatus(body.status) ? body.status : "";
-    const notes =
-      typeof body.notes === "string" ? body.notes.trim() : "";
+    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
     if (!isWorkingDate(attendanceDate) || !employeeId || !status) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Employee, a Monday to Saturday date, and a valid status are required.",
+          message: "Employee, a Monday to Saturday date, and a valid status are required.",
         },
         { status: 400 },
       );
@@ -171,6 +161,7 @@ export const POST = withEncoder(async function POST(request: Request) {
     }
 
     const [closure] = await getClosures(attendanceDate, attendanceDate);
+
     if (closure && closureCovers(closure, (await employeeAttendanceBranches()).get(employeeId) ?? "")) {
       return NextResponse.json(
         {
@@ -181,23 +172,20 @@ export const POST = withEncoder(async function POST(request: Request) {
       );
     }
 
-    const { record, rowNumber } = await getAttendanceForEmployeeDate(
-      employeeId,
-      attendanceDate,
-    );
+    const { record, rowNumber } = await getAttendanceForEmployeeDate(employeeId, attendanceDate);
 
     if (record?.timeIn || record?.timeOut || record?.status === "Leave") {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "A clocked attendance or approved leave record cannot be replaced.",
+          message: "A clocked attendance or approved leave record cannot be replaced.",
         },
         { status: 409 },
       );
     }
 
     const timestamp = new Date().toISOString();
+
     const updatedRecord: AttendanceRecord = {
       id: record?.id || `ATT-${attendanceDate.replaceAll("-", "")}-${employeeId}`,
       employeeId,
@@ -237,10 +225,7 @@ export const POST = withEncoder(async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : "Unable to update attendance.",
+        message: error instanceof Error ? error.message : "Unable to update attendance.",
       },
       { status: 500 },
     );

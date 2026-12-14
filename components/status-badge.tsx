@@ -17,7 +17,9 @@ export function StatusBadge({ status, tone }: { status: string; tone?: Tone }) {
   if (!status) return <span className="text-muted-foreground">—</span>;
   const resolved = tone ?? toneForStatus(status);
   return (
-    <span className={`tone-chip tone-${resolved} inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold`}>
+    <span
+      className={`tone-chip tone-${resolved} inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold`}
+    >
       <span className="size-1.5 rounded-full bg-current" aria-hidden />
       {status}
     </span>

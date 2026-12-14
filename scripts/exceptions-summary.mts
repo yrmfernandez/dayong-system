@@ -18,25 +18,55 @@ const { runAsSystem } = await import("../lib/encoder-context");
 const { findExceptions } = await import("../lib/exceptions");
 
 await runAsSystem(async () => {
-  const result = await findExceptions({ includeLegacy }) as unknown as { categories: Array<{ category: string; label: string; total: number; items: Array<{ recordId: string; problem: string; date: string; legacy: boolean }> }>; allItems?: unknown };
+  const result = (await findExceptions({ includeLegacy })) as unknown as {
+    categories: Array<{
+      category: string;
+      label: string;
+      total: number;
+      items: Array<{ recordId: string; problem: string; date: string; legacy: boolean }>;
+    }>;
+    allItems?: unknown;
+  };
+
   console.log(`Supabase project: ${project}${includeLegacy ? " · old data included" : ""}\n`);
   const rows: string[][] = [["list", "record id", "old data", "date", "problem"]];
   const cell = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+
   for (const category of result.categories) {
-    if (!category.total) { console.log(`${category.label}: 0`); continue; }
+    if (!category.total) {
+      console.log(`${category.label}: 0`);
+      continue;
+    }
+
     const legacy = category.items.filter((item) => item.legacy).length;
     const shown = category.items.length;
-    console.log(`${category.label}: ${category.total}${shown < category.total ? ` (first ${shown} summarized)` : ""} · old data ${legacy} · this system ${shown - legacy}`);
+
+    console.log(
+      `${category.label}: ${category.total}${shown < category.total ? ` (first ${shown} summarized)` : ""} · old data ${legacy} · this system ${shown - legacy}`,
+    );
+
     // Problems with numbers, dates, amounts and quoted text blanked, so alike ones count together.
-    const pattern = (problem: string) => problem.replace(/"[^"]*"/g, '"…"').replace(/₱[\d,]+(\.\d+)?/g, "₱#").replace(/\b[A-Z]{2,5}-[\w-]+/g, "#ID").replace(/\d[\d,./:-]*/g, "#").replace(/\s+/g, " ").trim();
+    const pattern = (problem: string) =>
+      problem
+        .replace(/"[^"]*"/g, '"…"')
+        .replace(/₱[\d,]+(\.\d+)?/g, "₱#")
+        .replace(/\b[A-Z]{2,5}-[\w-]+/g, "#ID")
+        .replace(/\d[\d,./:-]*/g, "#")
+        .replace(/\s+/g, " ")
+        .trim();
+
     const counts = new Map<string, number>();
     for (const item of category.items) counts.set(pattern(item.problem), (counts.get(pattern(item.problem)) ?? 0) + 1);
-    for (const [text, count] of [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`   ${String(count).padStart(5)} × ${text.slice(0, 150)}`);
+    for (const [text, count] of [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8))
+      console.log(`   ${String(count).padStart(5)} × ${text.slice(0, 150)}`);
     if (counts.size > 8) console.log(`         … ${counts.size - 8} other kinds`);
-    for (const item of category.items) rows.push([category.label, item.recordId, item.legacy ? "yes" : "no", item.date, item.problem]);
+    for (const item of category.items)
+      rows.push([category.label, item.recordId, item.legacy ? "yes" : "no", item.date, item.problem]);
   }
+
   fs.mkdirSync("legacy-data", { recursive: true });
   fs.writeFileSync("legacy-data/exceptions.csv", `﻿${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`);
   console.log(`\nEvery item listed: legacy-data/exceptions.csv`);
 });
+
 process.exit(0);

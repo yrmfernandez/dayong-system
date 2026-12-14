@@ -13,7 +13,9 @@ function sweep(now: number) {
 
 /** Seconds until `key` may try again, or 0 when it is under `limit` attempts in the current window. */
 export function retryAfter(key: string, limit: number) {
-  const window = windows.get(key), now = Date.now();
+  const window = windows.get(key),
+    now = Date.now();
+
   if (!window || window.resetAt <= now || window.count < limit) return 0;
   return Math.ceil((window.resetAt - now) / 1000);
 }

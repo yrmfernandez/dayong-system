@@ -18,20 +18,40 @@ const sql = postgres(url, { max: 1, onnotice: () => {} });
 
 const blank = (column) => sql`coalesce(trim(${sql(column)}), '') = ''`;
 const usable = sql`length(regexp_replace(coalesce(claimant_contact, ''), '[^0-9]', '', 'g')) >= 7`;
+
 try {
-  const count = async (table) => (await sql`select count(*) filter (where ${usable})::int as fill, count(*) filter (where not ${usable})::int as none from ${sql(table)} where ${blank("member_contact")}`)[0];
-  const members = await count("members"), sales = await count("sales");
+  const count = async (table) =>
+    (
+      await sql`select count(*) filter (where ${usable})::int as fill, count(*) filter (where not ${usable})::int as none from ${sql(table)} where ${blank("member_contact")}`
+    )[0];
+
+  const members = await count("members"),
+    sales = await count("sales");
+
   console.log(`Supabase project: ${project}`);
-  console.log(`Members without a contact number: ${members.fill + members.none} (claimant contact usable: ${members.fill}, none on record: ${members.none})`);
-  console.log(`New Sale records without a member contact: ${sales.fill + sales.none} (claimant contact usable: ${sales.fill}, none on record: ${sales.none})`);
+
+  console.log(
+    `Members without a contact number: ${members.fill + members.none} (claimant contact usable: ${members.fill}, none on record: ${members.none})`,
+  );
+
+  console.log(
+    `New Sale records without a member contact: ${sales.fill + sales.none} (claimant contact usable: ${sales.fill}, none on record: ${sales.none})`,
+  );
+
   if (!apply) console.log("Dry run. Nothing was written. Add --apply to fill them.");
   else {
     const [m, s] = await sql.begin(async (tx) => {
       await tx`select set_config('app.user_name', ${"Data fix (member contact from claimant)"}, true)`;
-      const m = await tx`update members set member_contact = trim(claimant_contact) where ${blank("member_contact")} and ${usable}`;
-      const s = await tx`update sales set member_contact = trim(claimant_contact) where ${blank("member_contact")} and ${usable}`;
+
+      const m =
+        await tx`update members set member_contact = trim(claimant_contact) where ${blank("member_contact")} and ${usable}`;
+
+      const s =
+        await tx`update sales set member_contact = trim(claimant_contact) where ${blank("member_contact")} and ${usable}`;
+
       return [m.count, s.count];
     });
+
     console.log(`Filled ${m} member(s) and ${s} New Sale record(s).`);
   }
 } finally {

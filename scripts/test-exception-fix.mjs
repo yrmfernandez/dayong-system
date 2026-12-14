@@ -17,7 +17,8 @@ test("dates out of order can reach the Date Remitted", () => {
 });
 
 test("number and date issues stay on the quick form, so old records can still be corrected", () => {
-  for (const category of ["dates", "backdated", "receipts", "incomplete", "duplicates", "shared"]) assert.equal(exceptionFix(category, "Collection", true).fullEdit, false, category);
+  for (const category of ["dates", "backdated", "receipts", "incomplete", "duplicates", "shared"])
+    assert.equal(exceptionFix(category, "Collection", true).fullEdit, false, category);
 });
 
 test("a number issue shows the number it is about", () => {

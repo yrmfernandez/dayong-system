@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { carriedNotRequired, clockOutFigures, dayTotals, lateMinutesFor, withDayTotals, workingMinutesBetween } from "../lib/attendance.ts";
-import { checkClockIn, checkClockInAtBranches, clockInLabel, distanceMeters, hasDevicePosition, needsReview, parseCoordinates, radiusOf } from "../lib/clock-in-location.ts";
+
+import {
+  carriedNotRequired,
+  clockOutFigures,
+  dayTotals,
+  lateMinutesFor,
+  withDayTotals,
+  workingMinutesBetween,
+} from "../lib/attendance.ts";
+
+import {
+  checkClockIn,
+  checkClockInAtBranches,
+  clockInLabel,
+  distanceMeters,
+  hasDevicePosition,
+  needsReview,
+  parseCoordinates,
+  radiusOf,
+} from "../lib/clock-in-location.ts";
 
 test("a clock-in needs a usable phone location where the branch location is saved (November 16, 2026)", () => {
   assert.equal(hasDevicePosition({ latitude: 7.4476, longitude: 125.8079, accuracy: 15 }), true);
@@ -53,45 +71,110 @@ test("working minutes are zero for an empty or reversed span", () => {
 
 test("history periods: Monday-to-Sunday weeks, calendar months and years", async () => {
   const { periodRange } = await import("../lib/attendance-board.ts");
-  assert.deepEqual(periodRange("week", "2026-10-07"), { from: "2026-10-05", to: "2026-10-11", previous: "2026-09-28", next: "2026-10-12", label: "Oct 5 – 11, 2026" });
+
+  assert.deepEqual(periodRange("week", "2026-10-07"), {
+    from: "2026-10-05",
+    to: "2026-10-11",
+    previous: "2026-09-28",
+    next: "2026-10-12",
+    label: "Oct 5 – 11, 2026",
+  });
+
   assert.equal(periodRange("week", "2026-10-11").from, "2026-10-05");
   assert.equal(periodRange("week", "2026-09-30").label, "Sep 28 – Oct 4, 2026");
-  assert.deepEqual(periodRange("month", "2026-02-14"), { from: "2026-02-01", to: "2026-02-28", previous: "2026-01-01", next: "2026-03-01", label: "Feb 2026" });
-  assert.deepEqual(periodRange("year", "2026-10-07"), { from: "2026-01-01", to: "2026-12-31", previous: "2025-01-01", next: "2027-01-01", label: "2026" });
+
+  assert.deepEqual(periodRange("month", "2026-02-14"), {
+    from: "2026-02-01",
+    to: "2026-02-28",
+    previous: "2026-01-01",
+    next: "2026-03-01",
+    label: "Feb 2026",
+  });
+
+  assert.deepEqual(periodRange("year", "2026-10-07"), {
+    from: "2026-01-01",
+    to: "2026-12-31",
+    previous: "2025-01-01",
+    next: "2027-01-01",
+    label: "2026",
+  });
 });
 
 test("history totals count each day once by category and group a year by month", async () => {
   const { summarizeHistory } = await import("../lib/attendance-board.ts");
-  const day = (attendanceDate, fields) => ({ id: attendanceDate, attendanceDate, scheduledTimeIn: "08:00", timeIn: "", timeOut: "", workedHours: 0, overtimeHours: 0, lateMinutes: 0, undertimeMinutes: 0, notes: "", status: "Present", ...fields });
-  const result = summarizeHistory("year", [
-    day("2026-09-01", { timeIn: "07:55", timeOut: "17:00", workedHours: 8 }),
-    day("2026-09-02", { timeIn: "08:10", timeOut: "17:30", workedHours: 8.5, overtimeHours: 0.5 }),
-    day("2026-10-01", { timeIn: "08:35", timeOut: "17:00", workedHours: 7.42, lateMinutes: 15 }),
-    day("2026-10-02", { status: "Absent" }),
-    day("2026-10-03", { status: "Non-working Day" }),
-  ].map(withDayTotals), "2026-10-07");
+
+  const day = (attendanceDate, fields) => ({
+    id: attendanceDate,
+    attendanceDate,
+    scheduledTimeIn: "08:00",
+    timeIn: "",
+    timeOut: "",
+    workedHours: 0,
+    overtimeHours: 0,
+    lateMinutes: 0,
+    undertimeMinutes: 0,
+    notes: "",
+    status: "Present",
+    ...fields,
+  });
+
+  const result = summarizeHistory(
+    "year",
+    [
+      day("2026-09-01", { timeIn: "07:55", timeOut: "17:00", workedHours: 8 }),
+      day("2026-09-02", { timeIn: "08:10", timeOut: "17:30", workedHours: 8.5, overtimeHours: 0.5 }),
+      day("2026-10-01", { timeIn: "08:35", timeOut: "17:00", workedHours: 7.42, lateMinutes: 15 }),
+      day("2026-10-02", { status: "Absent" }),
+      day("2026-10-03", { status: "Non-working Day" }),
+    ].map(withDayTotals),
+    "2026-10-07",
+  );
+
   assert.deepEqual([result.totals.early, result.totals.onTime, result.totals.late, result.totals.absent], [1, 1, 1, 1]);
   // Hours come from the clock times (a day saved with the break counted is corrected): 8.08 + 8.33 + 7.42.
   assert.equal(result.totals.workedHours, 23.83);
   assert.equal(result.totals.regularHours, 23.33);
   assert.equal(result.totals.lateMinutes, 15);
   assert.equal(result.punctuality, 67);
-  assert.deepEqual(result.breakdown.map((group) => [group.label, group.totals.early + group.totals.onTime + group.totals.late]), [["Sep", 2], ["Oct", 1]]);
+
+  assert.deepEqual(
+    result.breakdown.map((group) => [group.label, group.totals.early + group.totals.onTime + group.totals.late]),
+    [
+      ["Sep", 2],
+      ["Oct", 1],
+    ],
+  );
+
   assert.equal(result.days[0].attendanceDate, "2026-10-03");
 });
 
 test("No attendance needed carries over until another record replaces it", () => {
   const day = (employeeId, attendanceDate, status, notes = "") => ({ employeeId, attendanceDate, status, notes });
+
   const records = [
     day("A", "2026-10-16", "Not Required"),
-    day("B", "2026-10-15", "Not Required"), day("B", "2026-10-16", "Present"),
-    day("C", "2026-10-16", "Absent", "Absent by system: no clock-in"), day("C", "2026-10-16", "Not Required"),
+    day("B", "2026-10-15", "Not Required"),
+    day("B", "2026-10-16", "Present"),
+    day("C", "2026-10-16", "Absent", "Absent by system: no clock-in"),
+    day("C", "2026-10-16", "Not Required"),
     day("D", "2026-10-17", "Not Required"),
     day("SYSTEM", "2026-10-16", "Not Required"),
-    day("E", "2026-10-16", "Not Required"), day("E", "2026-10-17", "Non-working Day"),
+    day("E", "2026-10-16", "Not Required"),
+    day("E", "2026-10-17", "Non-working Day"),
   ];
-  assert.deepEqual([...carriedNotRequired(records, "2026-10-17")].sort(), [["A", "2026-10-16"], ["C", "2026-10-16"], ["E", "2026-10-16"]]);
-  assert.deepEqual([...carriedNotRequired(records, "2026-10-19")].sort(), [["A", "2026-10-16"], ["C", "2026-10-16"], ["D", "2026-10-17"], ["E", "2026-10-16"]]);
+
+  assert.deepEqual([...carriedNotRequired(records, "2026-10-17")].sort(), [
+    ["A", "2026-10-16"],
+    ["C", "2026-10-16"],
+    ["E", "2026-10-16"],
+  ]);
+
+  assert.deepEqual([...carriedNotRequired(records, "2026-10-19")].sort(), [
+    ["A", "2026-10-16"],
+    ["C", "2026-10-16"],
+    ["D", "2026-10-17"],
+    ["E", "2026-10-16"],
+  ]);
 });
 
 // ---------------------------------------------------------------- clock-in location check (lib/clock-in-location.ts)
@@ -105,7 +188,11 @@ test("distance between two points is measured in meters", () => {
 });
 
 test("a branch without a saved location is not checked", () => {
-  const check = checkClockIn({ latitude: null, longitude: null, radiusM: null }, { latitude: 7, longitude: 125, accuracy: 10 });
+  const check = checkClockIn(
+    { latitude: null, longitude: null, radiusM: null },
+    { latitude: 7, longitude: 125, accuracy: 10 },
+  );
+
   assert.equal(check.result, "Not set");
   assert.equal(needsReview(check.result), false);
 });
@@ -135,7 +222,7 @@ test("no location from the phone is flagged when the branch is set", () => {
 
 test("a clock-in at another assigned branch instead of the main branch is flagged with its name (November 9, 2026)", () => {
   const tagum = { name: "TAGUM", latitude: 7.4475, longitude: 125.8078, radiusM: 150 };
-  const main = { latitude: 7.3000, longitude: 125.6000, radiusM: 150 };
+  const main = { latitude: 7.3, longitude: 125.6, radiusM: 150 };
   const atTagum = { latitude: 7.4476, longitude: 125.8079, accuracy: 15 };
   const other = checkClockInAtBranches(main, [tagum], atTagum);
   assert.equal(other.result, "Other branch");
@@ -172,11 +259,38 @@ test("coordinates pasted from Google Maps are read", () => {
 
 test("a branch address is read from the map lookup: barangay, city, province, country, postal code (November 9, 2026)", async () => {
   const { addressFromNominatim } = await import("../lib/reverse-geocode.ts");
-  assert.deepEqual(addressFromNominatim({ address: { road: "Pioneer Avenue", neighbourhood: "J Village", quarter: "Bayanihan", suburb: "Magugpo Poblacion", city: "Tagum", state: "Davao del Norte", region: "Davao Region", postcode: "8100", country: "Philippines" } }),
-    { barangay: "Magugpo Poblacion", cityMunicipality: "Tagum", province: "Davao del Norte", country: "Philippines", postalCode: "8100" });
+
+  assert.deepEqual(
+    addressFromNominatim({
+      address: {
+        road: "Pioneer Avenue",
+        neighbourhood: "J Village",
+        quarter: "Bayanihan",
+        suburb: "Magugpo Poblacion",
+        city: "Tagum",
+        state: "Davao del Norte",
+        region: "Davao Region",
+        postcode: "8100",
+        country: "Philippines",
+      },
+    }),
+    {
+      barangay: "Magugpo Poblacion",
+      cityMunicipality: "Tagum",
+      province: "Davao del Norte",
+      country: "Philippines",
+      postalCode: "8100",
+    },
+  );
+
   // A town, no province key: the state stands in; a barangay named like the city is dropped.
-  assert.deepEqual(addressFromNominatim({ address: { suburb: "Nabunturan", town: "Nabunturan", state: "Davao de Oro", country: "Philippines" } }),
-    { barangay: "", cityMunicipality: "Nabunturan", province: "Davao de Oro", country: "Philippines", postalCode: "" });
+  assert.deepEqual(
+    addressFromNominatim({
+      address: { suburb: "Nabunturan", town: "Nabunturan", state: "Davao de Oro", country: "Philippines" },
+    }),
+    { barangay: "", cityMunicipality: "Nabunturan", province: "Davao de Oro", country: "Philippines", postalCode: "" },
+  );
+
   assert.equal(addressFromNominatim({ error: "Unable to geocode" }), null);
   assert.equal(addressFromNominatim(null), null);
 });

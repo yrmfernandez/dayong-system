@@ -12,18 +12,37 @@ const noStore = { "Cache-Control": "private, no-store" };
  */
 export async function GET(request: Request) {
   const user = await getSessionUser();
-  if (!user || !canAccessPath(user, "/columnar")) return Response.json({ success: false, message: "You do not have access to the Columnar." }, { status: 403 });
+  if (!user || !canAccessPath(user, "/columnar"))
+    return Response.json({ success: false, message: "You do not have access to the Columnar." }, { status: 403 });
+
   try {
     const params = new URL(request.url).searchParams;
     const viewer = { employeeId: user.employeeId, everyBranch: columnarEveryBranch(user) };
-    if (params.get("options") === "1") return Response.json({ success: true, branches: await columnarBranches(viewer), everyBranch: viewer.everyBranch, today: manilaToday() }, { headers: noStore });
+    if (params.get("options") === "1")
+      return Response.json(
+        {
+          success: true,
+          branches: await columnarBranches(viewer),
+          everyBranch: viewer.everyBranch,
+          today: manilaToday(),
+        },
+        { headers: noStore },
+      );
     const today = manilaToday();
+
     const report = await columnarReport(viewer, {
-      kind: params.get("kind") === "sales" ? "sales" : "collections", from: params.get("from") || today, to: params.get("to") || today,
-      branch: params.get("branch") ?? "", mas: params.get("mas") ?? "",
+      kind: params.get("kind") === "sales" ? "sales" : "collections",
+      from: params.get("from") || today,
+      to: params.get("to") || today,
+      branch: params.get("branch") ?? "",
+      mas: params.get("mas") ?? "",
     });
+
     return Response.json({ success: true, everyBranch: viewer.everyBranch, today, ...report }, { headers: noStore });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to load the Columnar." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to load the Columnar." },
+      { status: 400 },
+    );
   }
 }

@@ -14,15 +14,43 @@ const { report_remarks: remarksTable } = schema;
 
 export async function getReportRemarks(from: string, to: string) {
   if (!datePattern.test(from) || !datePattern.test(to)) return [];
-  const rows = await currentDb().select().from(remarksTable).where(and(eq(remarksTable.date_from, from), eq(remarksTable.date_to, to))).orderBy(asc(remarksTable.row_seq));
-  return rows.map((row) => ({ id: row.remark_id, reportType: text(row.report_type), scope: text(row.scope), comment: text(row.comment), createdAt: text(row.created_at), encodedBy: text(row.encoded_by_name) }));
+
+  const rows = await currentDb()
+    .select()
+    .from(remarksTable)
+    .where(and(eq(remarksTable.date_from, from), eq(remarksTable.date_to, to)))
+    .orderBy(asc(remarksTable.row_seq));
+
+  return rows.map((row) => ({
+    id: row.remark_id,
+    reportType: text(row.report_type),
+    scope: text(row.scope),
+    comment: text(row.comment),
+    createdAt: text(row.created_at),
+    encodedBy: text(row.encoded_by_name),
+  }));
 }
 
-export async function addReportRemark(input: { from: string; to: string; reportType: string; scope: string; comment: string }) {
+export async function addReportRemark(input: {
+  from: string;
+  to: string;
+  reportType: string;
+  scope: string;
+  comment: string;
+}) {
   if (!input.comment.trim()) throw new Error("Remark is required.");
   if (!datePattern.test(input.from) || !datePattern.test(input.to)) throw new Error("The report period is missing.");
-  await currentDb().insert(remarksTable).values({
-    remark_id: createReadableId("RRK"), date_from: input.from, date_to: input.to, report_type: input.reportType || null, scope: input.scope || null,
-    comment: input.comment.trim(), created_at: new Date().toISOString(), ...encodedBy(),
-  });
+
+  await currentDb()
+    .insert(remarksTable)
+    .values({
+      remark_id: createReadableId("RRK"),
+      date_from: input.from,
+      date_to: input.to,
+      report_type: input.reportType || null,
+      scope: input.scope || null,
+      comment: input.comment.trim(),
+      created_at: new Date().toISOString(),
+      ...encodedBy(),
+    });
 }

@@ -5,6 +5,7 @@ export async function readApiResponse(response: Response) {
     if (response.redirected) throw new Error("Your session may have expired. Sign in again and refresh this page.");
     throw new Error(explainServerFailure(response.status, await response.text().catch(() => "")));
   }
+
   return response.json();
 }
 

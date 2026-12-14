@@ -23,42 +23,75 @@ class DryRun extends Error {}
 
 try {
   console.log(`Database ${ref}${apply ? " (APPLY)" : " (dry run)"} · MAS ${employeeId}`);
+
   await sql.begin(async (tx) => {
     const [employee] = await tx`select employee_id, full_name from employees where employee_id = ${employeeId}`;
     if (!employee) throw new Error(`No employee ${employeeId}.`);
     console.log(`Employee: ${employee.full_name}`);
-    const sales = await tx`select submission_id as id, 'New Sales' as kind, branch, status, sale_count as count, total_amount::float8 as total, submitted_at, clearing_id, sale_ids as saved_ids
+
+    const sales =
+      await tx`select submission_id as id, 'New Sales' as kind, branch, status, sale_count as count, total_amount::float8 as total, submitted_at, clearing_id, sale_ids as saved_ids
       from sale_submissions where mas_employee_id = ${employeeId} order by row_seq for update`;
-    const collections = await tx`select submission_id as id, 'Collections' as kind, branch, status, entry_count as count, total_amount::float8 as total, submitted_at, clearing_id, collection_ids as saved_ids
+
+    const collections =
+      await tx`select submission_id as id, 'Collections' as kind, branch, status, entry_count as count, total_amount::float8 as total, submitted_at, clearing_id, collection_ids as saved_ids
       from collection_submissions where mas_employee_id = ${employeeId} order by row_seq for update`;
+
     const all = [...sales, ...collections];
-    if (!all.length) { console.log("No submissions for this MAS."); return; }
-    for (const row of all) console.log(`  ${row.kind.padEnd(11)} ${row.id}  ${row.status.padEnd(9)} ${row.branch} · ${row.count} · ₱${row.total.toFixed(2)} · submitted ${new Date(row.submitted_at).toISOString().slice(0, 16)}${row.clearing_id ? ` · clearing ${row.clearing_id}` : ""}`);
+
+    if (!all.length) {
+      console.log("No submissions for this MAS.");
+      return;
+    }
+
+    for (const row of all)
+      console.log(
+        `  ${row.kind.padEnd(11)} ${row.id}  ${row.status.padEnd(9)} ${row.branch} · ${row.count} · ₱${row.total.toFixed(2)} · submitted ${new Date(row.submitted_at).toISOString().slice(0, 16)}${row.clearing_id ? ` · clearing ${row.clearing_id}` : ""}`,
+      );
 
     const clear = all.filter((row) => UNSAVED.includes(row.status));
     const saved = all.filter((row) => row.status === "Saved");
+
     if (saved.length) {
-      console.log(`\nLeft as they are (${saved.length} Saved: their entries are real New Sales / Collections; delete those entries through the normal delete if they were tests too):`);
+      console.log(
+        `\nLeft as they are (${saved.length} Saved: their entries are real New Sales / Collections; delete those entries through the normal delete if they were tests too):`,
+      );
+
       for (const row of saved) console.log(`  ${row.kind} ${row.id}: entries ${row.saved_ids || "(none listed)"}`);
     }
+
     const clearingIds = [...new Set(clear.map((row) => row.clearing_id).filter(Boolean))];
-    console.log(`\nTo clear: ${clear.filter((row) => row.kind === "New Sales").length} New Sales and ${clear.filter((row) => row.kind === "Collections").length} Collections submissions; ${clearingIds.length} Mark remitted clearing(s) to take off the list if still Open.`);
+
+    console.log(
+      `\nTo clear: ${clear.filter((row) => row.kind === "New Sales").length} New Sales and ${clear.filter((row) => row.kind === "Collections").length} Collections submissions; ${clearingIds.length} Mark remitted clearing(s) to take off the list if still Open.`,
+    );
 
     const saleIds = clear.filter((row) => row.kind === "New Sales").map((row) => row.id);
     const collectionIds = clear.filter((row) => row.kind === "Collections").map((row) => row.id);
-    if (saleIds.length) await tx`delete from sale_submissions where submission_id in ${tx(saleIds)} and status in ${tx(UNSAVED)}`;
-    if (collectionIds.length) await tx`delete from collection_submissions where submission_id in ${tx(collectionIds)} and status in ${tx(UNSAVED)}`;
+    if (saleIds.length)
+      await tx`delete from sale_submissions where submission_id in ${tx(saleIds)} and status in ${tx(UNSAVED)}`;
+    if (collectionIds.length)
+      await tx`delete from collection_submissions where submission_id in ${tx(collectionIds)} and status in ${tx(UNSAVED)}`;
+
     if (clearingIds.length) {
-      const removed = await tx`update clearings set status = 'Removed', closed_at = now(), closed_reason = ${`Test MAS submission cleared (${employeeId})`}
+      const removed =
+        await tx`update clearings set status = 'Removed', closed_at = now(), closed_reason = ${`Test MAS submission cleared (${employeeId})`}
         where clearing_id in ${tx(clearingIds)} and status = 'Open' returning clearing_id`;
-      console.log(`Clearings taken off the list: ${removed.map((row) => row.clearing_id).join(", ") || "none (already encoded or removed)"}`);
+
+      console.log(
+        `Clearings taken off the list: ${removed.map((row) => row.clearing_id).join(", ") || "none (already encoded or removed)"}`,
+      );
     }
+
     if (!apply) throw new DryRun();
     console.log("\nApplied.");
   });
 } catch (error) {
   if (error instanceof DryRun) console.log("\nDry run: nothing was changed. Run again with --apply to clear them.");
-  else { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; }
+  else {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 } finally {
   await sql.end();
 }

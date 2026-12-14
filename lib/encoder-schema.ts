@@ -1,9 +1,5 @@
-export const encoderHeaders = [
-  "Encoded By User ID", "Encoded By Employee ID", "Encoded By Name", "Encoded At",
-];
-export const editorHeaders = [
-  "Updated By User ID", "Updated By Employee ID", "Updated By Name",
-];
+export const encoderHeaders = ["Encoded By User ID", "Encoded By Employee ID", "Encoded By Name", "Encoded At"];
+export const editorHeaders = ["Updated By User ID", "Updated By Employee ID", "Updated By Name"];
 
 // Business columns retain their existing positions. Migration only appends headers.
 export const encoderSheets = [
@@ -50,9 +46,11 @@ export const encoderSheets = [
 
 export function columnName(index: number): string {
   let name = "";
+
   for (let value = index; value > 0; value = Math.floor((value - 1) / 26)) {
-    name = String.fromCharCode(65 + (value - 1) % 26) + name;
+    name = String.fromCharCode(65 + ((value - 1) % 26)) + name;
   }
+
   return name;
 }
 

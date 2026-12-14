@@ -1,7 +1,4 @@
-import {
-  NextRequest,
-  NextResponse,
-} from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import {
   createSessionToken,
@@ -11,6 +8,7 @@ import {
   type SessionUser,
   verifySessionToken,
 } from "@/lib/auth";
+
 import { canAccessPath, isAdministratorRole } from "@/lib/access-control";
 import { allowedDuringLunch, isLunchBreak, LUNCH_BREAK_MESSAGE } from "@/lib/lunch-break";
 import { recheckSession, SESSION_RECHECK_MS } from "@/lib/session-account";
@@ -33,6 +31,7 @@ function isSameOrigin(request: NextRequest) {
   // Browsers send Origin on every cross-site write; server-side callers without it carry no user's cookie.
   if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+
   try {
     return new URL(origin).host === host;
   } catch {
@@ -55,6 +54,7 @@ async function readSession(request: NextRequest): Promise<SessionState> {
   if (!token) return { session: null };
   if (!session) return { session: null, revoked: true };
   if (Date.now() - session.checkedAt < SESSION_RECHECK_MS || Date.now() < recheckPausedUntil) return { session };
+
   try {
     const current = await recheckSession(session);
     if (!current) return { session: null, revoked: true };
@@ -72,11 +72,14 @@ export async function proxy(request: NextRequest) {
 
   // Handlers in this request read the refreshed session too.
   if (refreshedToken) request.cookies.set(SESSION_COOKIE, refreshedToken);
+
   const finish = (response: NextResponse) => {
-    if (refreshedToken && session) response.cookies.set(SESSION_COOKIE, refreshedToken, sessionCookieOptions(sessionMaxAge(session)));
+    if (refreshedToken && session)
+      response.cookies.set(SESSION_COOKIE, refreshedToken, sessionCookieOptions(sessionMaxAge(session)));
     else if (revoked) response.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(0));
     return response;
   };
+
   const next = () => NextResponse.next({ request: { headers: request.headers } });
 
   if (pathname.startsWith("/api/")) {
@@ -84,17 +87,37 @@ export async function proxy(request: NextRequest) {
     if (!safeMethods.has(request.method) && !isSameOrigin(request)) {
       return NextResponse.json({ success: false, message: "Cross-site requests are not allowed." }, { status: 403 });
     }
+
     if (!session && !publicApi.has(pathname) && !(pathname === cronApi && request.method === "GET")) {
       return finish(NextResponse.json({ success: false, message: "Please sign in." }, { status: 401 }));
     }
+
     if (session?.mustChangePassword && !passwordChangeApi.has(pathname)) {
-      return finish(NextResponse.json({ success: false, passwordChangeRequired: true, message: "Change your password in Settings → Security before continuing." }, { status: 403 }));
+      return finish(
+        NextResponse.json(
+          {
+            success: false,
+            passwordChangeRequired: true,
+            message: "Change your password in Settings → Security before continuing.",
+          },
+          { status: 403 },
+        ),
+      );
     }
+
     // Lunch break, 12:00–12:59 PM Manila (lib/lunch-break.ts): no saves except clocking in or out, and an Administrator's
     // urgent fix (their screen comes back every 3 minutes).
-    if (!safeMethods.has(request.method) && !allowedDuringLunch(pathname) && !session?.roleNames.some(isAdministratorRole) && isLunchBreak()) {
-      return finish(NextResponse.json({ success: false, lunchBreak: true, message: LUNCH_BREAK_MESSAGE }, { status: 423 }));
+    if (
+      !safeMethods.has(request.method) &&
+      !allowedDuringLunch(pathname) &&
+      !session?.roleNames.some(isAdministratorRole) &&
+      isLunchBreak()
+    ) {
+      return finish(
+        NextResponse.json({ success: false, lunchBreak: true, message: LUNCH_BREAK_MESSAGE }, { status: 423 }),
+      );
     }
+
     // API data is per user and confidential: never store it in browser, proxy or CDN caches.
     const response = next();
     response.headers.set("Cache-Control", "private, no-store");
@@ -103,24 +126,16 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/login") {
     if (session) {
-      return finish(NextResponse.redirect(
-        new URL("/", request.url),
-      ));
+      return finish(NextResponse.redirect(new URL("/", request.url)));
     }
 
     return finish(next());
   }
 
   if (!session) {
-    const loginUrl = new URL(
-      "/login",
-      request.url,
-    );
+    const loginUrl = new URL("/login", request.url);
 
-    loginUrl.searchParams.set(
-      "next",
-      pathname,
-    );
+    loginUrl.searchParams.set("next", pathname);
 
     return finish(NextResponse.redirect(loginUrl));
   }
@@ -134,7 +149,10 @@ export async function proxy(request: NextRequest) {
   }
 
   // Pages follow the open workspace (lib/workspace-session.ts); the lunch-break check above keeps the real roles.
-  if (pathname !== "/" && !canAccessPath(sessionForWorkspace(session, request.cookies.get(ACTIVE_ROLE_COOKIE)?.value), pathname)) {
+  if (
+    pathname !== "/" &&
+    !canAccessPath(sessionForWorkspace(session, request.cookies.get(ACTIVE_ROLE_COOKIE)?.value), pathname)
+  ) {
     return finish(NextResponse.redirect(new URL("/", request.url)));
   }
 
@@ -142,7 +160,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|dayong-logo.png|robots.txt).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|dayong-logo.png|robots.txt).*)"],
 };

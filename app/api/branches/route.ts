@@ -4,10 +4,7 @@ import { canManageConfiguration, getSessionUser } from "@/lib/auth-server";
 import { canAdjustLateness } from "@/lib/attendance-board";
 import { deleteBranchRecord, updateBranchRecord, type BranchInput } from "@/lib/master-data-crud";
 
-import {
-  createBranch,
-  getBranches,
-} from "@/lib/google-sheets-data";
+import { createBranch, getBranches } from "@/lib/google-sheets-data";
 
 export async function GET() {
   try {
@@ -34,13 +31,13 @@ export async function GET() {
 }
 
 export const POST = withEncoder(async function POST(request: Request) {
-  if (!(await canManageConfiguration())) return NextResponse.json({ success: false, message: "You are not allowed to create branches." }, { status: 403 });
+  if (!(await canManageConfiguration()))
+    return NextResponse.json({ success: false, message: "You are not allowed to create branches." }, { status: 403 });
+
   try {
     const body = await request.json();
-    const readField = (field: string) =>
-      typeof body[field] === "string" ? body[field] : "";
-    const name =
-      typeof body.name === "string" ? body.name.trim() : "";
+    const readField = (field: string) => (typeof body[field] === "string" ? body[field] : "");
+    const name = typeof body.name === "string" ? body.name.trim() : "";
 
     if (!name) {
       return NextResponse.json(
@@ -54,9 +51,7 @@ export const POST = withEncoder(async function POST(request: Request) {
 
     const branches = await getBranches();
     // Records (attendance, sales, collections) store the branch name, so a name may be used by only one branch.
-    const duplicate = branches.some(
-      (branch) => branch.name.trim().toLowerCase() === name.toLowerCase(),
-    );
+    const duplicate = branches.some((branch) => branch.name.trim().toLowerCase() === name.toLowerCase());
 
     if (duplicate) {
       return NextResponse.json(
@@ -83,10 +78,7 @@ export const POST = withEncoder(async function POST(request: Request) {
       status: body.status === "inactive" ? "inactive" : "active",
     });
 
-    return NextResponse.json(
-      { success: true, branch },
-      { status: 201 },
-    );
+    return NextResponse.json({ success: true, branch }, { status: 201 });
   } catch (error) {
     console.error("Create branch error:", error);
 
@@ -101,18 +93,51 @@ export const POST = withEncoder(async function POST(request: Request) {
 });
 
 function branchInput(body: Record<string, unknown>): BranchInput {
-  const value = (key: string) => typeof body[key] === "string" ? body[key].trim() : "";
-  return { name: value("name"), territory: value("territory"), barangay: value("barangay"), cityMunicipality: value("cityMunicipality"), province: value("province"), country: value("country"), postalCode: value("postalCode"), contactNumber: value("contactNumber"), email: value("email"), dateOpened: value("dateOpened"), dateClosed: value("dateClosed"), status: body.status === "inactive" ? "inactive" : "active" };
+  const value = (key: string) => (typeof body[key] === "string" ? body[key].trim() : "");
+  return {
+    name: value("name"),
+    territory: value("territory"),
+    barangay: value("barangay"),
+    cityMunicipality: value("cityMunicipality"),
+    province: value("province"),
+    country: value("country"),
+    postalCode: value("postalCode"),
+    contactNumber: value("contactNumber"),
+    email: value("email"),
+    dateOpened: value("dateOpened"),
+    dateClosed: value("dateClosed"),
+    status: body.status === "inactive" ? "inactive" : "active",
+  };
 }
 
 export const PUT = withEncoder(async (request: Request) => {
-  if (!(await canManageConfiguration())) return NextResponse.json({ success: false, message: "You are not allowed to update branches." }, { status: 403 });
-  try { const id = new URL(request.url).searchParams.get("id")?.trim() ?? ""; const body = await request.json(); return NextResponse.json({ success: true, branch: await updateBranchRecord(id, branchInput(body)) }); }
-  catch (error) { return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Unable to update branch." }, { status: 400 }); }
+  if (!(await canManageConfiguration()))
+    return NextResponse.json({ success: false, message: "You are not allowed to update branches." }, { status: 403 });
+
+  try {
+    const id = new URL(request.url).searchParams.get("id")?.trim() ?? "";
+    const body = await request.json();
+    return NextResponse.json({ success: true, branch: await updateBranchRecord(id, branchInput(body)) });
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to update branch." },
+      { status: 400 },
+    );
+  }
 });
 
 export const DELETE = withEncoder(async (request: Request) => {
-  if (!(await canManageConfiguration())) return NextResponse.json({ success: false, message: "You are not allowed to delete branches." }, { status: 403 });
-  try { const id = new URL(request.url).searchParams.get("id")?.trim() ?? ""; await deleteBranchRecord(id); return NextResponse.json({ success: true }); }
-  catch (error) { return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Unable to delete branch." }, { status: 400 }); }
+  if (!(await canManageConfiguration()))
+    return NextResponse.json({ success: false, message: "You are not allowed to delete branches." }, { status: 403 });
+
+  try {
+    const id = new URL(request.url).searchParams.get("id")?.trim() ?? "";
+    await deleteBranchRecord(id);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to delete branch." },
+      { status: 400 },
+    );
+  }
 });

@@ -2,4 +2,6 @@
 export type MaintenanceNotice = { on: boolean; message: string; startedAt: string; by: string };
 
 export const MAINTENANCE_MESSAGE_MAX = 300;
-export const DEFAULT_MAINTENANCE_MESSAGE = "Your cute IT is updating the system right now. You may notice slowness or errors for a while; if something fails, wait a few minutes and try again.";
+
+export const DEFAULT_MAINTENANCE_MESSAGE =
+  "Your cute IT is updating the system right now. You may notice slowness or errors for a while; if something fails, wait a few minutes and try again.";

@@ -8,7 +8,9 @@ import { getDb } from "@/lib/db";
  * Entry Clerk typed can be fixed (lib/entry-corrections.ts saves the correction with its reason).
  */
 export type SearchKind = "all" | "New Sale" | "Collection";
-export const isSearchKind = (value: unknown): value is SearchKind => value === "all" || value === "New Sale" || value === "Collection";
+
+export const isSearchKind = (value: unknown): value is SearchKind =>
+  value === "all" || value === "New Sale" || value === "Collection";
 
 export type FoundEntry = {
   kind: "New Sale" | "Collection";
@@ -35,7 +37,9 @@ export type FoundEntry = {
 
 export const SEARCH_LIMIT = 100;
 
-const rowsOf = (result: unknown) => (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows ?? []) as Array<Record<string, unknown>>;
+const rowsOf = (result: unknown) =>
+  (Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? [])) as Array<Record<string, unknown>>;
+
 const text = (value: unknown) => String(value ?? "").trim();
 
 /** Entries matching `query` (at least 2 characters), newest OR date first, at most SEARCH_LIMIT of each kind. */
@@ -50,7 +54,11 @@ export async function searchEntries(query: string, kind: SearchKind = "all"): Pr
   const db = getDb();
 
   const [sales, collections] = await Promise.all([
-    kind === "Collection" ? [] : db.execute(sql`
+    kind === "Collection"
+      ? []
+      : db
+          .execute(
+            sql`
       select s.sale_id as id, coalesce(s.member_number, '') as member_number, trim(coalesce(s.surname, '') || ', ' || coalesce(s.first_name, '')) as member_name,
         coalesce(p.program_name, s.program_id) as program, coalesce(s.branch, '') as branch, coalesce(s.mas, '') as person,
         coalesce(s.or_number, '') as or_number, coalesce(s.or_date::text, '') as or_date, coalesce(s.application_no, '') as application_number,
@@ -61,8 +69,14 @@ export async function searchEntries(query: string, kind: SearchKind = "all"): Pr
         or lower(coalesce(s.member_number, '')) like ${like} or lower(coalesce(s.surname, '') || ', ' || coalesce(s.first_name, '')) like ${like}
         or lower(coalesce(s.first_name, '') || ' ' || coalesce(s.surname, '')) like ${like}
         ${keyLike ? sql`or s.application_key like ${keyLike} or upper(regexp_replace(coalesce(s.or_number, ''), '[^A-Za-z0-9]', '', 'g')) like ${keyLike}` : sql``}
-      order by s.or_date desc nulls last, s.row_seq desc limit ${SEARCH_LIMIT}`).then(rowsOf),
-    kind === "New Sale" ? [] : db.execute(sql`
+      order by s.or_date desc nulls last, s.row_seq desc limit ${SEARCH_LIMIT}`,
+          )
+          .then(rowsOf),
+    kind === "New Sale"
+      ? []
+      : db
+          .execute(
+            sql`
       select c.collection_id as id, coalesce(c.member_number, m.member_number, '') as member_number, trim(coalesce(m.surname, '') || ', ' || coalesce(m.first_name, '')) as member_name,
         coalesce(p.program_name, c.program_id) as program, coalesce(c.branch, '') as branch, coalesce(nullif(trim(c.accountable_name), ''), c.mas, '') as person,
         coalesce(c.or_number, '') as or_number, coalesce(c.or_date::text, '') as or_date, '' as application_number, '' as notes,
@@ -73,19 +87,37 @@ export async function searchEntries(query: string, kind: SearchKind = "all"): Pr
         or lower(coalesce(c.member_number, m.member_number, '')) like ${like} or lower(coalesce(m.surname, '') || ', ' || coalesce(m.first_name, '')) like ${like}
         or lower(coalesce(m.first_name, '') || ' ' || coalesce(m.surname, '')) like ${like}
         ${keyLike ? sql`or c.or_key like ${keyLike}` : sql``})
-      order by c.or_date desc nulls last, c.row_seq desc limit ${SEARCH_LIMIT}`).then(rowsOf),
+      order by c.or_date desc nulls last, c.row_seq desc limit ${SEARCH_LIMIT}`,
+          )
+          .then(rowsOf),
   ]);
 
-  const entry = (kindOf: FoundEntry["kind"]) => (row: Record<string, unknown>): FoundEntry => {
-    const remittanceStatus = text(row.remittance_status);
-    return {
-      kind: kindOf, id: text(row.id), memberNumber: text(row.member_number), memberName: text(row.member_name).replace(/^,\s*|,\s*$/g, ""),
-      program: text(row.program), branch: text(row.branch), person: text(row.person), orNumber: text(row.or_number), orDate: text(row.or_date).slice(0, 10),
-      applicationNumber: text(row.application_number), notes: text(row.notes), amount: Number(row.amount) || 0, remittanceStatus,
-      remittanceId: text(row.remittance_id), encodedBy: text(row.encoded_by), encodedAt: text(row.encoded_at),
-      onRemittance: !["", "Outstanding", "Returned"].includes(remittanceStatus),
+  const entry =
+    (kindOf: FoundEntry["kind"]) =>
+    (row: Record<string, unknown>): FoundEntry => {
+      const remittanceStatus = text(row.remittance_status);
+      return {
+        kind: kindOf,
+        id: text(row.id),
+        memberNumber: text(row.member_number),
+        memberName: text(row.member_name).replace(/^,\s*|,\s*$/g, ""),
+        program: text(row.program),
+        branch: text(row.branch),
+        person: text(row.person),
+        orNumber: text(row.or_number),
+        orDate: text(row.or_date).slice(0, 10),
+        applicationNumber: text(row.application_number),
+        notes: text(row.notes),
+        amount: Number(row.amount) || 0,
+        remittanceStatus,
+        remittanceId: text(row.remittance_id),
+        encodedBy: text(row.encoded_by),
+        encodedAt: text(row.encoded_at),
+        onRemittance: !["", "Outstanding", "Returned"].includes(remittanceStatus),
+      };
     };
-  };
-  return [...sales.map(entry("New Sale")), ...collections.map(entry("Collection"))]
-    .sort((first, second) => second.orDate.localeCompare(first.orDate) || second.encodedAt.localeCompare(first.encodedAt));
+
+  return [...sales.map(entry("New Sale")), ...collections.map(entry("Collection"))].sort(
+    (first, second) => second.orDate.localeCompare(first.orDate) || second.encodedAt.localeCompare(first.encodedAt),
+  );
 }

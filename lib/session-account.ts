@@ -7,7 +7,8 @@ import { getLoginUserByEmployeeId, type LoginUserData } from "@/lib/google-sheet
 export const SESSION_RECHECK_MS = 5 * 60 * 1000;
 
 /** Short fingerprint of a password hash: it changes whenever the password does, and reveals nothing about it. */
-export const passwordStamp = (passwordHash: string) => createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
+export const passwordStamp = (passwordHash: string) =>
+  createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
 
 export function sessionFor(user: LoginUserData, mustChangePassword: boolean): SessionUser {
   return {
@@ -21,14 +22,19 @@ export function sessionFor(user: LoginUserData, mustChangePassword: boolean): Se
       manageAttendance: user.roles.some((role) => role.manageAttendance),
       viewAttendanceReports: user.roles.some((role) => role.viewAttendanceReports),
     },
-    rolePermissions: Object.fromEntries(user.roles.map((role) => [role.name.trim().toLowerCase(), {
-      manageUsers: Boolean(role.manageUsers), manageAttendance: Boolean(role.manageAttendance), viewAttendanceReports: Boolean(role.viewAttendanceReports),
-    }])),
+    rolePermissions: Object.fromEntries(
+      user.roles.map((role) => [
+        role.name.trim().toLowerCase(),
+        {
+          manageUsers: Boolean(role.manageUsers),
+          manageAttendance: Boolean(role.manageAttendance),
+          viewAttendanceReports: Boolean(role.viewAttendanceReports),
+        },
+      ]),
+    ),
     // Only roles with configured page access are listed; the rest use their default pages.
     rolePages: Object.fromEntries(
-      user.roles
-        .filter((role) => role.pages)
-        .map((role) => [role.name.trim().toLowerCase(), role.pages as string[]]),
+      user.roles.filter((role) => role.pages).map((role) => [role.name.trim().toLowerCase(), role.pages as string[]]),
     ),
     mustChangePassword,
     passwordStamp: passwordStamp(user.passwordHash),

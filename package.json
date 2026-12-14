@@ -9,6 +9,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test:encoder": "node --test scripts/test-encoder-tracking.cjs",
     "sheets:encoder": "node scripts/migrate-encoder-tracking.mjs",
     "test:accounts": "node --test scripts/test-access-control.mjs scripts/test-account-rules.mjs scripts/test-encoder-tracking.cjs scripts/test-remittance.mjs",
@@ -71,6 +73,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "exceljs": "^4.4.0",
+    "prettier": "3.10.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

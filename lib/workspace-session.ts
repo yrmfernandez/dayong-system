@@ -16,25 +16,54 @@ type Narrowable = AccessContext & { roles?: string[]; rolePermissions?: Record<s
 
 const NO_PERMISSIONS: Permissions = { manageUsers: false, manageAttendance: false, viewAttendanceReports: false };
 
-export function sessionForWorkspace<T extends Narrowable>(session: T, workspace: string | undefined): T & { realAccess?: AccessContext } {
+export function sessionForWorkspace<T extends Narrowable>(
+  session: T,
+  workspace: string | undefined,
+): T & { realAccess?: AccessContext } {
   let name = "";
-  try { name = normalizeRoleName(decodeURIComponent(workspace ?? "")); } catch { return session; }
+
+  try {
+    name = normalizeRoleName(decodeURIComponent(workspace ?? ""));
+  } catch {
+    return session;
+  }
+
   if (!name) return session;
-  const realAccess: AccessContext = { roleNames: session.roleNames, permissions: session.permissions, rolePages: session.rolePages };
+
+  const realAccess: AccessContext = {
+    roleNames: session.roleNames,
+    permissions: session.permissions,
+    rolePages: session.rolePages,
+  };
+
   const held = session.roleNames.findIndex((role) => normalizeRoleName(role) === name);
+
   if (held >= 0) {
     if (session.roleNames.length === 1) return session;
     const pages = session.rolePages?.[name];
     return {
-      ...session, roleNames: [session.roleNames[held]], ...(session.roles ? { roles: session.roles[held] ? [session.roles[held]] : [] } : {}),
+      ...session,
+      roleNames: [session.roleNames[held]],
+      ...(session.roles ? { roles: session.roles[held] ? [session.roles[held]] : [] } : {}),
       // Sessions issued before per-role permissions keep the combined ones until their next recheck (5 minutes).
       permissions: session.rolePermissions?.[name] ?? session.permissions,
       rolePages: pages ? { [name]: pages } : {},
       realAccess,
     };
   }
+
   // The MAS workspace every employee has, except users whose only roles are executive (components/app-shell.tsx).
-  const executiveOnly = session.roleNames.length > 0 && session.roleNames.every((role) => executiveRoles.includes(normalizeRoleName(role)));
-  if (name === "mas" && !executiveOnly) return { ...session, roleNames: ["MAS"], ...(session.roles ? { roles: [] } : {}), permissions: NO_PERMISSIONS, rolePages: {}, realAccess };
+  const executiveOnly =
+    session.roleNames.length > 0 && session.roleNames.every((role) => executiveRoles.includes(normalizeRoleName(role)));
+
+  if (name === "mas" && !executiveOnly)
+    return {
+      ...session,
+      roleNames: ["MAS"],
+      ...(session.roles ? { roles: [] } : {}),
+      permissions: NO_PERMISSIONS,
+      rolePages: {},
+      realAccess,
+    };
   return session;
 }

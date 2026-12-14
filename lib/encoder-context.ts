@@ -3,22 +3,32 @@ import { getSessionUser } from "@/lib/auth-server";
 
 type Encoder = { userId: string; employeeId: string; name: string; encodedAt: string };
 const storage = new AsyncLocalStorage<Encoder>();
-export function isEncodingRequest() { return Boolean(storage.getStore()); }
+
+export function isEncodingRequest() {
+  return Boolean(storage.getStore());
+}
 
 // One trusted actor and timestamp per request, including nested/batched saves.
 export function withEncoder(handler: (request: Request) => Promise<Response>) {
   return async (request: Request): Promise<Response> => {
     const user = await getSessionUser();
+
     if (!user?.userId || !user.employeeId || !user.name) {
       return Response.json(
         { success: false, message: "Please sign in to save entries.", error: "Please sign in to save entries." },
         { status: 401 },
       );
     }
-    return storage.run({
-      userId: user.userId, employeeId: user.employeeId, name: user.name,
-      encodedAt: new Date().toISOString(),
-    }, () => handler(request));
+
+    return storage.run(
+      {
+        userId: user.userId,
+        employeeId: user.employeeId,
+        name: user.name,
+        encodedAt: new Date().toISOString(),
+      },
+      () => handler(request),
+    );
   };
 }
 
@@ -40,4 +50,3 @@ export function getEncoder() {
 export function currentEncoder() {
   return storage.getStore() ?? null;
 }
-

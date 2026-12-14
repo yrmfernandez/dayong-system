@@ -27,9 +27,11 @@ class DryRun extends Error {}
 
 try {
   console.log(`Database ${ref}${apply ? " (APPLY)" : " (dry run)"}`);
+
   await sql.begin(async (tx) => {
     // Declared non-working days move the deadline, read as the app reads them.
     const days = await declaredNonWorkingDays();
+
     const entries = await tx`
       with linked as (
         select rc.collection_id as id, rc.remittance_id, r.status, r.date_remitted::text as slip_date, coalesce(nullif(trim(r.time_remitted), ''), '23:59') as slip_time from remittance_collections rc join remittances r on r.remittance_id = rc.remittance_id)
@@ -45,38 +47,63 @@ try {
       ) e
       where exists (select 1 from linked l where l.id = e.id and l.status = 'Rejected')
       order by e.or_date, e.id`;
-    const restore = [], kept = [];
+
+    const restore = [],
+      kept = [];
+
     for (const entry of entries) {
       const received = entry.cleared_at || entry.returned_at || "";
       const deadline = incentiveDeadline(entry.or_date ?? "", { days, branch: entry.branch ?? "" });
-      const onTime = received && (INCENTIVE_GRACE_DAYS.includes(received.slice(0, 10)) || !deadline || received <= deadline);
+
+      const onTime =
+        received && (INCENTIVE_GRACE_DAYS.includes(received.slice(0, 10)) || !deadline || received <= deadline);
+
       (onTime ? restore : kept).push({ ...entry, received, deadline });
     }
+
     console.log(`\nForfeited entries that went through a returned slip: ${entries.length}`);
     console.log(`\nRestore (cash received by the deadline): ${restore.length}`);
-    for (const item of restore) console.log(`  ${item.kind} ${item.id} · OR ${item.or_date} · deadline ${item.deadline} · cash received ${item.received} · incentive ${item.forfeited} · slip ${item.slip || "—"} (${item.slip_status})`);
+    for (const item of restore)
+      console.log(
+        `  ${item.kind} ${item.id} · OR ${item.or_date} · deadline ${item.deadline} · cash received ${item.received} · incentive ${item.forfeited} · slip ${item.slip || "—"} (${item.slip_status})`,
+      );
     console.log(`\nKept forfeited (received after the deadline): ${kept.length}`);
-    for (const item of kept) console.log(`  ${item.kind} ${item.id} · OR ${item.or_date} · deadline ${item.deadline} · cash received ${item.received || "unknown"}`);
+    for (const item of kept)
+      console.log(
+        `  ${item.kind} ${item.id} · OR ${item.or_date} · deadline ${item.deadline} · cash received ${item.received || "unknown"}`,
+      );
 
     const slips = new Map();
+
     for (const item of restore) {
       const share = round(item.amount - item.forfeited);
-      if (item.kind === "Collection") await tx`update collections set remittance_amount = ${share}, forfeited_incentive = null where collection_id = ${item.id}`;
-      else await tx`update sales set remittance_amount = ${share}, mas_incentive = ${item.forfeited}, forfeited_incentive = null where sale_id = ${item.id}`;
+      if (item.kind === "Collection")
+        await tx`update collections set remittance_amount = ${share}, forfeited_incentive = null where collection_id = ${item.id}`;
+      else
+        await tx`update sales set remittance_amount = ${share}, mas_incentive = ${item.forfeited}, forfeited_incentive = null where sale_id = ${item.id}`;
+
       if (item.slip && item.slip_status !== "Returned") {
         await tx`update remittance_collections set amount = ${share} where remittance_id = ${item.slip} and collection_id = ${item.id}`;
         slips.set(item.slip, round((slips.get(item.slip) ?? 0) - item.forfeited));
       }
     }
-    for (const [slip, delta] of slips) await tx`update remittances set gross_collection = round((coalesce(gross_collection, 0) + ${delta})::numeric, 2), difference = round((coalesce(total_remittance, 0) - coalesce(gross_collection, 0) - ${delta})::numeric, 2) where remittance_id = ${slip}`;
-    if (slips.size) console.log(`\nSlips whose expected amount follows: ${[...slips].map(([slip, delta]) => `${slip} ${delta}`).join(", ")}`);
+
+    for (const [slip, delta] of slips)
+      await tx`update remittances set gross_collection = round((coalesce(gross_collection, 0) + ${delta})::numeric, 2), difference = round((coalesce(total_remittance, 0) - coalesce(gross_collection, 0) - ${delta})::numeric, 2) where remittance_id = ${slip}`;
+    if (slips.size)
+      console.log(
+        `\nSlips whose expected amount follows: ${[...slips].map(([slip, delta]) => `${slip} ${delta}`).join(", ")}`,
+      );
+
     if (restore.length) {
       const stamp = new Date().toISOString();
       await tx`select set_config('app.user_name', 'Resubmit incentive restore', true)`;
       await tx`insert into record_corrections ${tx({ correction_id: `COR-RESUBMIT-INC-${Date.now().toString(36).toUpperCase()}`, module: "Incentive", record_id: "Resubmitted batches", reason: "Cash cleared before the 3:00 PM deadline keeps its incentive, however late the batch was encoded or resubmitted (owner, October 16, 2026). Incentives forfeited on resubmitted batches restored.", before_json: restore.map((item) => ({ kind: item.kind, id: item.id, share: item.share, forfeited: item.forfeited })), after_json: restore.map((item) => ({ kind: item.kind, id: item.id, share: round(item.amount - item.forfeited), forfeited: 0, received: item.received, deadline: item.deadline })), corrected_at: stamp, encoded_by_name: "Resubmit incentive restore", encoded_at: stamp })}`;
     }
+
     if (!apply) throw new DryRun();
   });
+
   console.log(apply ? "\nApplied." : "");
 } catch (error) {
   if (error instanceof DryRun) console.log("\nDry run rolled back. Add --apply to write.");

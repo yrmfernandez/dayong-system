@@ -11,21 +11,47 @@ const FIELDS = "input, select, textarea, [role='combobox']";
 
 const usable = (element: HTMLElement) => {
   const field = element as HTMLInputElement;
-  if (field.disabled || field.readOnly || element.tabIndex < 0 || element.getAttribute("aria-disabled") === "true") return false;
+  if (field.disabled || field.readOnly || element.tabIndex < 0 || element.getAttribute("aria-disabled") === "true")
+    return false;
   if (element instanceof HTMLInputElement && SKIPPED_TYPES.has(element.type)) return false;
   return element.getClientRects().length > 0;
 };
 
 export function enterToNextField(event: KeyboardEvent<HTMLElement>) {
-  if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return;
+  if (
+    event.key !== "Enter" ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    event.nativeEvent.isComposing ||
+    event.defaultPrevented
+  )
+    return;
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || SKIPPED_TYPES.has(target.type) || target.getAttribute("role") === "combobox") return;
-  const fields = [...event.currentTarget.querySelectorAll<HTMLElement>(FIELDS)].filter((element, index, all) => usable(element) && all.indexOf(element) === index);
+  if (
+    !(target instanceof HTMLInputElement) ||
+    SKIPPED_TYPES.has(target.type) ||
+    target.getAttribute("role") === "combobox"
+  )
+    return;
+
+  const fields = [...event.currentTarget.querySelectorAll<HTMLElement>(FIELDS)].filter(
+    (element, index, all) => usable(element) && all.indexOf(element) === index,
+  );
+
   const position = fields.indexOf(target);
   const next = position >= 0 ? fields[position + 1] : undefined;
   if (!next) return;
   event.preventDefault();
   next.focus();
+
   // Typing replaces what is there; some browsers refuse select() on some input types.
-  if (next instanceof HTMLInputElement) { try { next.select(); } catch { /* keep the caret */ } }
+  if (next instanceof HTMLInputElement) {
+    try {
+      next.select();
+    } catch {
+      /* keep the caret */
+    }
+  }
 }

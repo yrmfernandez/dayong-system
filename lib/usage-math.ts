@@ -8,14 +8,23 @@ export type Sample = { name: string; labels: Record<string, string>; value: numb
 /** The Prometheus text of Supabase's Metrics endpoint, as name, labels and value. */
 export function parseMetrics(text: string): Sample[] {
   const samples: Sample[] = [];
+
   for (const line of text.split("\n")) {
     if (!line || line.startsWith("#")) continue;
     const match = /^([a-zA-Z_:][\w:]*)(?:\{(.*)\})?\s+(\S+)/.exec(line);
     if (!match) continue;
     const value = Number(match[3]);
     if (!Number.isFinite(value)) continue;
-    samples.push({ name: match[1], labels: Object.fromEntries([...(match[2] ?? "").matchAll(/(\w+)="([^"]*)"/g)].map((label) => [label[1], label[2]])), value });
+
+    samples.push({
+      name: match[1],
+      labels: Object.fromEntries(
+        [...(match[2] ?? "").matchAll(/(\w+)="([^"]*)"/g)].map((label) => [label[1], label[2]]),
+      ),
+      value,
+    });
   }
+
   return samples;
 }
 
@@ -27,12 +36,23 @@ export function serverFigures(samples: Sample[]) {
   const one = (name: string) => named(name)[0]?.value ?? null;
   const network = named("node_network_transmit_bytes_total").filter((sample) => sample.labels.device !== "lo");
   const cores = new Set(named("node_cpu_seconds_total").map((sample) => sample.labels.cpu)).size;
-  const load = one("node_load5"), memoryTotal = one("node_memory_MemTotal_bytes"), memoryFree = one("node_memory_MemAvailable_bytes");
-  const hit = one("pg_stat_database_blks_hit_total"), read = one("pg_stat_database_blks_read_total");
+
+  const load = one("node_load5"),
+    memoryTotal = one("node_memory_MemTotal_bytes"),
+    memoryFree = one("node_memory_MemAvailable_bytes");
+
+  const hit = one("pg_stat_database_blks_hit_total"),
+    read = one("pg_stat_database_blks_read_total");
+
   // The database lives on /data; where that is not reported, the largest disk is the one that matters.
   const sizes = named("node_filesystem_size_bytes").sort((a, b) => b.value - a.value);
   const disk = sizes.find((sample) => sample.labels.mountpoint === "/data") ?? sizes[0];
-  const diskFree = disk ? named("node_filesystem_avail_bytes").find((sample) => sample.labels.mountpoint === disk.labels.mountpoint)?.value ?? null : null;
+
+  const diskFree = disk
+    ? (named("node_filesystem_avail_bytes").find((sample) => sample.labels.mountpoint === disk.labels.mountpoint)
+        ?.value ?? null)
+    : null;
+
   return {
     networkOut: network.length ? network.reduce((sum, sample) => sum + sample.value, 0) : null,
     cpuPercent: load !== null && cores ? percent(load, cores) : null,
@@ -52,7 +72,10 @@ export function billingCycle(today: string, billingDay: number) {
   const [year, month, day] = today.split("-").map(Number);
   const first = new Date(Date.UTC(year, month - 1 - (day < billingDay ? 1 : 0), billingDay));
   const next = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, billingDay));
-  const start = first.toISOString().slice(0, 10), after = next.toISOString().slice(0, 10);
+
+  const start = first.toISOString().slice(0, 10),
+    after = next.toISOString().slice(0, 10);
+
   return { start, end: dateOf(dayNumber(after) - 1), days: dayNumber(after) - dayNumber(start) };
 }
 
@@ -68,17 +91,49 @@ const PACE_DAYS = 3;
  * in the total but no daily entry. `since` is the first reading used, later than the cycle's start until a full cycle
  * has been measured. `total` is null until there is a reading to compare with.
  */
-export function cycleUsage(history: UsagePoint[], current: number | null, today: string, billingDay: number, allowance: number) {
+export function cycleUsage(
+  history: UsagePoint[],
+  current: number | null,
+  today: string,
+  billingDay: number,
+  allowance: number,
+) {
   const cycle = billingCycle(today, billingDay);
   const points = [...history].sort((a, b) => a.date.localeCompare(b.date));
   const earlier = points.filter((point) => point.date <= cycle.start).at(-1);
   const within = points.filter((point) => point.date > cycle.start);
   const readings = earlier ? [earlier, ...within] : within;
   const cycleBroadcasts = within.reduce((sum, point) => sum + (point.broadcasts ?? 0), 0);
-  const daily = points.slice(1).flatMap((point, index) => dayNumber(point.date) - dayNumber(points[index].date) === 1 ? [{ date: dateOf(dayNumber(point.date) - 1), bytes: sent(points[index].networkOut, point.networkOut) }] : []).slice(-7);
-  if (!readings.length || current === null) return { cycle, since: readings[0]?.date ?? "", total: null as number | null, percent: 0, pace: null as number | null, cycleBroadcasts, daily };
+
+  const daily = points
+    .slice(1)
+    .flatMap((point, index) =>
+      dayNumber(point.date) - dayNumber(points[index].date) === 1
+        ? [{ date: dateOf(dayNumber(point.date) - 1), bytes: sent(points[index].networkOut, point.networkOut) }]
+        : [],
+    )
+    .slice(-7);
+
+  if (!readings.length || current === null)
+    return {
+      cycle,
+      since: readings[0]?.date ?? "",
+      total: null as number | null,
+      percent: 0,
+      pace: null as number | null,
+      cycleBroadcasts,
+      daily,
+    };
   const values = [...readings.map((point) => point.networkOut), current];
   const total = values.slice(1).reduce((sum, value, index) => sum + sent(values[index], value), 0);
   const measured = dayNumber(today) - dayNumber(readings[0].date);
-  return { cycle, since: readings[0].date, total, percent: percent(total, allowance), pace: measured >= PACE_DAYS ? Math.round((total / measured) * cycle.days) : null, cycleBroadcasts, daily };
+  return {
+    cycle,
+    since: readings[0].date,
+    total,
+    percent: percent(total, allowance),
+    pace: measured >= PACE_DAYS ? Math.round((total / measured) * cycle.days) : null,
+    cycleBroadcasts,
+    daily,
+  };
 }

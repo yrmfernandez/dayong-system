@@ -15,7 +15,9 @@ export type ExportFormat = "pdf" | "csv" | "print";
 
 export function downloadBlob(fileName: string, blob: Blob) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob); link.download = fileName; link.click();
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
@@ -26,8 +28,16 @@ export function printHtml(page: string) {
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(frame);
   const doc = frame.contentWindow?.document;
-  if (!doc) { frame.remove(); return; }
-  doc.open(); doc.write(page); doc.close();
+
+  if (!doc) {
+    frame.remove();
+    return;
+  }
+
+  doc.open();
+  doc.write(page);
+  doc.close();
+
   setTimeout(() => {
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
@@ -36,19 +46,50 @@ export function printHtml(page: string) {
 }
 
 export function runExport(format: ExportFormat, table: ExportTable) {
-  if (format === "pdf") downloadBlob(`${table.fileName}.pdf`, new Blob([exportPdf(table) as BlobPart], { type: "application/pdf" }));
-  else if (format === "csv") downloadBlob(`${table.fileName}.csv`, new Blob([exportCsv(table)], { type: "text/csv;charset=utf-8" }));
+  if (format === "pdf")
+    downloadBlob(`${table.fileName}.pdf`, new Blob([exportPdf(table) as BlobPart], { type: "application/pdf" }));
+  else if (format === "csv")
+    downloadBlob(`${table.fileName}.csv`, new Blob([exportCsv(table)], { type: "text/csv;charset=utf-8" }));
   else printHtml(exportHtml(table));
 }
 
-export function ExportButtons({ build, disabled = false, formats = ["pdf", "csv", "print"], size = "sm", className = "" }: {
-  build: () => ExportTable; disabled?: boolean; formats?: ExportFormat[]; size?: "sm" | "default"; className?: string;
+export function ExportButtons({
+  build,
+  disabled = false,
+  formats = ["pdf", "csv", "print"],
+  size = "sm",
+  className = "",
+}: {
+  build: () => ExportTable;
+  disabled?: boolean;
+  formats?: ExportFormat[];
+  size?: "sm" | "default";
+  className?: string;
 }) {
-  const labels: Record<ExportFormat, [string, typeof Printer]> = { pdf: ["PDF", FileDown], csv: ["CSV", FileSpreadsheet], print: ["Print", Printer] };
-  return <div className={`flex flex-wrap gap-2 print:hidden ${className}`}>
-    {formats.map((format) => {
-      const [label, Icon] = labels[format];
-      return <Button key={format} type="button" size={size} variant="outline" disabled={disabled} onClick={() => runExport(format, build())}><Icon className="mr-1.5 size-4" />{label}</Button>;
-    })}
-  </div>;
+  const labels: Record<ExportFormat, [string, typeof Printer]> = {
+    pdf: ["PDF", FileDown],
+    csv: ["CSV", FileSpreadsheet],
+    print: ["Print", Printer],
+  };
+
+  return (
+    <div className={`flex flex-wrap gap-2 print:hidden ${className}`}>
+      {formats.map((format) => {
+        const [label, Icon] = labels[format];
+        return (
+          <Button
+            key={format}
+            type="button"
+            size={size}
+            variant="outline"
+            disabled={disabled}
+            onClick={() => runExport(format, build())}
+          >
+            <Icon className="mr-1.5 size-4" />
+            {label}
+          </Button>
+        );
+      })}
+    </div>
+  );
 }

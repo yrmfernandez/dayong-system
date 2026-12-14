@@ -1,4 +1,5 @@
 import { roundMoney } from "./money.ts";
+
 /**
  * The Fidelity base (owner, October 30, 2026): contributions have no limit and nothing is locked. The first FIDELITY_CAP
  * of an employee's approved balance is the base, withdrawn by a percentage or a fixed amount; anything above it is the
@@ -23,6 +24,15 @@ export function fidelityStanding(approved: number) {
  */
 export function baseWithdrawalAmount(base: number, mode: string, value: number) {
   if (!(value > 0)) return null;
-  const paid = mode === "percent" ? (value <= 100 ? roundMoney((base * value) / 100) : null) : mode === "fixed" ? roundMoney(value) : null;
+
+  const paid =
+    mode === "percent"
+      ? value <= 100
+        ? roundMoney((base * value) / 100)
+        : null
+      : mode === "fixed"
+        ? roundMoney(value)
+        : null;
+
   return paid !== null && paid > 0 && paid <= base ? paid : null;
 }

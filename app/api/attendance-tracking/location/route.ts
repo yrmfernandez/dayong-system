@@ -16,7 +16,12 @@ import { formatDate as showDate } from "@/lib/date-format";
 export const PATCH = withEncoder(async (request: Request) => {
   const user = await getSessionUser();
   if (!user) return Response.json({ success: false, message: "Please sign in." }, { status: 401 });
-  if (!canAdjustLateness(user)) return Response.json({ success: false, message: "Only HR and administrators review clock-in locations." }, { status: 403 });
+  if (!canAdjustLateness(user))
+    return Response.json(
+      { success: false, message: "Only HR and administrators review clock-in locations." },
+      { status: 403 },
+    );
+
   try {
     const body = await request.json();
     const employeeId = typeof body.employeeId === "string" ? body.employeeId.trim() : "";
@@ -30,20 +35,41 @@ export const PATCH = withEncoder(async (request: Request) => {
     if (!record || !rowNumber || !record.timeIn) throw new Error("This employee has no clock-in on that day.");
     const check = await getClockInCheck(record.id);
     if (!check || !needsReview(check.result)) throw new Error("This clock-in was not flagged by the location check.");
-    if (record.status !== "Present" && record.status !== "Absent") throw new Error(`The day is ${record.status}; change it in Attendance Review first.`);
-    if (record.status === "Absent" && check.reviewStatus !== "Absent") throw new Error("The day was marked Absent another way; it cannot be changed here.");
+    if (record.status !== "Present" && record.status !== "Absent")
+      throw new Error(`The day is ${record.status}; change it in Attendance Review first.`);
+    if (record.status === "Absent" && check.reviewStatus !== "Absent")
+      throw new Error("The day was marked Absent another way; it cannot be changed here.");
 
     const today = getPhilippineDate();
-    const line = decision === "Absent"
-      ? `${clockInLabel(check)}: marked Absent by ${user.name} on ${showDate(today)}: ${note}`
-      : `${clockInLabel(check)}: clock-in accepted by ${user.name} on ${showDate(today)}${note ? `: ${note}` : ""}`;
+
+    const line =
+      decision === "Absent"
+        ? `${clockInLabel(check)}: marked Absent by ${user.name} on ${showDate(today)}: ${note}`
+        : `${clockInLabel(check)}: clock-in accepted by ${user.name} on ${showDate(today)}${note ? `: ${note}` : ""}`;
+
     const status = decision === "Absent" ? "Absent" : "Present";
+
     if (status !== record.status || decision !== check.reviewStatus) {
-      await updateAttendanceRecord(rowNumber, { ...record, status, notes: [record.notes, line].filter(Boolean).join(" | "), updatedAt: new Date().toISOString() });
+      await updateAttendanceRecord(rowNumber, {
+        ...record,
+        status,
+        notes: [record.notes, line].filter(Boolean).join(" | "),
+        updatedAt: new Date().toISOString(),
+      });
     }
+
     await saveClockInReview(record.id, decision, note, user.name);
-    return Response.json({ success: true, message: decision === "Absent" ? "Marked Absent. Payroll counts the day as an absence." : "Clock-in accepted. The day stays Present." });
+    return Response.json({
+      success: true,
+      message:
+        decision === "Absent"
+          ? "Marked Absent. Payroll counts the day as an absence."
+          : "Clock-in accepted. The day stays Present.",
+    });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to save the review." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to save the review." },
+      { status: 400 },
+    );
   }
 });

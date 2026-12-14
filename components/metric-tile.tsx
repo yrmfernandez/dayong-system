@@ -21,12 +21,37 @@ export function MetricTile({ label, value, detail, icon: Icon, tone = "brand", h
       <span className="tone-bar absolute inset-x-0 top-0 h-0.5 opacity-80" aria-hidden />
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        {Icon && <span className="tone-soft flex size-9 shrink-0 items-center justify-center rounded-xl"><Icon className="size-4.5" /></span>}
+        {Icon && (
+          <span className="tone-soft flex size-9 shrink-0 items-center justify-center rounded-xl">
+            <Icon className="size-4.5" />
+          </span>
+        )}
       </div>
-      <p className="mt-1 break-words text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">{value}</p>
+      <p className="mt-1 break-words text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+        {value}
+      </p>
       {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
     </div>
   );
-  if (onClick) return <button type="button" onClick={onClick} className="tile-interactive block w-full rounded-2xl text-left active:scale-[0.99] transition-transform duration-(--dur-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{body}</button>;
-  return href ? <Link href={href} className="tile-interactive block rounded-2xl active:scale-[0.99] transition-transform duration-(--dur-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{body}</Link> : body;
+
+  if (onClick)
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="tile-interactive block w-full rounded-2xl text-left active:scale-[0.99] transition-transform duration-(--dur-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {body}
+      </button>
+    );
+  return href ? (
+    <Link
+      href={href}
+      className="tile-interactive block rounded-2xl active:scale-[0.99] transition-transform duration-(--dur-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {body}
+    </Link>
+  ) : (
+    body
+  );
 }

@@ -18,7 +18,9 @@ async function allowedUser() {
 /** New Sales and Collections for one day, counted by the requested mode or the company default. */
 export async function GET(request: Request) {
   const user = await allowedUser();
-  if (!user) return Response.json({ success: false, message: "You do not have access to Today's Entries." }, { status: 403 });
+  if (!user)
+    return Response.json({ success: false, message: "You do not have access to Today's Entries." }, { status: 403 });
+
   try {
     const params = new URL(request.url).searchParams;
     const today = manilaNow().date;
@@ -28,22 +30,43 @@ export async function GET(request: Request) {
     const requested = params.get("mode");
     const mode = isTodayMode(requested) ? requested : defaultMode;
     const result = await getEntriesForDay(date, mode);
-    return Response.json({ success: true, date, today, mode, defaultMode, canEdit: await canManageUsers(), canDelete: canDeleteRecords(user), employeeId: user.employeeId, ...result }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json(
+      {
+        success: true,
+        date,
+        today,
+        mode,
+        defaultMode,
+        canEdit: await canManageUsers(),
+        canDelete: canDeleteRecords(user),
+        employeeId: user.employeeId,
+        ...result,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to load today's entries." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to load today's entries." },
+      { status: 400 },
+    );
   }
 }
 
 /** Administrators choose how "today" is counted for everyone (this page and the dashboards). */
 export const POST = withEncoder(async (request: Request) => {
   const user = await allowedUser();
-  if (!user || !(await canManageUsers())) return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+  if (!user || !(await canManageUsers()))
+    return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+
   try {
     const body = await request.json();
     const mode = await setTodayMode(body.mode, user.name);
     return Response.json({ success: true, mode, message: "Default view saved for everyone." });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to save the setting." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to save the setting." },
+      { status: 400 },
+    );
   }
 });
 
@@ -52,12 +75,20 @@ export const PATCH = withEncoder(async (request: Request) => {
   // Day Off locks the day's entries (lib/day-off.ts).
   const dayOff = await refuseOnDayOff();
   if (dayOff) return dayOff;
-  if (!(await allowedUser()) || !(await canManageUsers())) return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+  if (!(await allowedUser()) || !(await canManageUsers()))
+    return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+
   try {
     // "This OR number really has no letter" counts only when an Administrator ticked it (lib/or-no-letter.ts).
-    const body = await request.json() as Record<string, unknown>;
-    return Response.json({ success: true, ...(await correctSaleOrCollection({ ...body, orNoLetter: await orNoLetterConfirmed(body.orNoLetter) })) });
+    const body = (await request.json()) as Record<string, unknown>;
+    return Response.json({
+      success: true,
+      ...(await correctSaleOrCollection({ ...body, orNoLetter: await orNoLetterConfirmed(body.orNoLetter) })),
+    });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to correct the entry." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to correct the entry." },
+      { status: 400 },
+    );
   }
 });

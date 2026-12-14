@@ -23,28 +23,59 @@ const sql = postgres(url, { max: 1, onnotice: () => {} });
 try {
   const salesAll = await sql`select sale_id as id, or_date::text as receipt, date_remitted::text as remitted from sales
     where or_date is not null and date_remitted is not null and date_remitted < or_date and linked_remittance_id is null order by or_date`;
-  const collectionsAll = await sql`select collection_id as id, or_date::text as receipt, date_remitted::text as remitted from collections
+
+  const collectionsAll =
+    await sql`select collection_id as id, or_date::text as receipt, date_remitted::text as remitted from collections
     where lower(coalesce(status, '')) = 'posted' and or_date is not null and date_remitted is not null and date_remitted < or_date and linked_remittance_id is null order by or_date`;
+
   // A receipt or application date in the future is itself the typo: those are listed, not changed.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const future = [...salesAll, ...collectionsAll].filter((row) => row.receipt > today);
-  const sales = salesAll.filter((row) => row.receipt <= today), collections = collectionsAll.filter((row) => row.receipt <= today);
+
+  const sales = salesAll.filter((row) => row.receipt <= today),
+    collections = collectionsAll.filter((row) => row.receipt <= today);
+
   console.log(`Supabase project: ${project}${apply ? "" : " · dry run"}\n`);
-  for (const [label, rows] of [["New Sales", sales], ["Collections", collections]]) {
+
+  for (const [label, rows] of [
+    ["New Sales", sales],
+    ["Collections", collections],
+  ]) {
     console.log(`${label}: ${rows.length}`);
-    for (const row of rows) console.log(`   ${row.id} · remitted ${row.remitted} → ${row.receipt} (the ${label === "New Sales" ? "application" : "OR"} date)`);
+    for (const row of rows)
+      console.log(
+        `   ${row.id} · remitted ${row.remitted} → ${row.receipt} (the ${label === "New Sales" ? "application" : "OR"} date)`,
+      );
   }
-  if (future.length) console.log(`\nLeft (the receipt or application date is in the future, so it is the date that is wrong; correct it in the record): ${future.map((row) => `${row.id} (${row.receipt})`).join(", ")}`);
+
+  if (future.length)
+    console.log(
+      `\nLeft (the receipt or application date is in the future, so it is the date that is wrong; correct it in the record): ${future.map((row) => `${row.id} (${row.receipt})`).join(", ")}`,
+    );
   if (apply && (sales.length || collections.length)) {
     await sql.begin(async (tx) => {
       await tx`select set_config('app.user_name', 'Date Remitted fix', true)`;
-      if (sales.length) await tx`update sales set date_remitted = or_date where sale_id in ${tx(sales.map((row) => row.id))}`;
-      if (collections.length) await tx`update collections set date_remitted = or_date where collection_id in ${tx(collections.map((row) => row.id))}`;
-      await tx`insert into record_corrections ${tx({ correction_id: `COR-DRF-${Date.now().toString(36).toUpperCase()}`, module: "Date Remitted fix", record_id: "sales/collections",
+      if (sales.length)
+        await tx`update sales set date_remitted = or_date where sale_id in ${tx(sales.map((row) => row.id))}`;
+      if (collections.length)
+        await tx`update collections set date_remitted = or_date where collection_id in ${tx(collections.map((row) => row.id))}`;
+
+      await tx`insert into record_corrections ${tx({
+        correction_id: `COR-DRF-${Date.now().toString(36).toUpperCase()}`,
+        module: "Date Remitted fix",
+        record_id: "sales/collections",
         reason: "Date Remitted before the receipt or application date: set to that date (owner, October 10, 2026)",
-        before_json: { sales: sales.map((row) => [row.id, row.remitted]), collections: collections.map((row) => [row.id, row.remitted]) },
-        after_json: { sales: sales.length, collections: collections.length }, corrected_at: new Date().toISOString(), encoded_by_name: "Date Remitted fix", encoded_at: new Date().toISOString() })}`;
+        before_json: {
+          sales: sales.map((row) => [row.id, row.remitted]),
+          collections: collections.map((row) => [row.id, row.remitted]),
+        },
+        after_json: { sales: sales.length, collections: collections.length },
+        corrected_at: new Date().toISOString(),
+        encoded_by_name: "Date Remitted fix",
+        encoded_at: new Date().toISOString(),
+      })}`;
     });
+
     console.log("\nApplied.");
   } else if (!apply) console.log("\nDry run: nothing was written. Add --apply to make the changes.");
 } finally {

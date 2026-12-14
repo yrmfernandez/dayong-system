@@ -8,17 +8,16 @@ import { getLoginUserByEmployeeId } from "@/lib/google-sheets-data";
 import { clearAttempts, clientIp, recordAttempt, retryAfter } from "@/lib/rate-limit";
 import { sessionFor } from "@/lib/session-account";
 import { BUSY } from "@/lib/sheets-read-cache";
-import {
-  assertServerConfiguration,
-  ServerConfigurationError,
-} from "@/lib/server-environment";
+import { assertServerConfiguration, ServerConfigurationError } from "@/lib/server-environment";
 
 /** Where settings must be added, named for this deployment: Vercel sets VERCEL_ENV to production, preview or development. */
 function vercelEnvironment() {
   const environment = process.env.VERCEL_ENV;
   if (environment === "preview") return "Vercel Preview environment";
   if (environment === "production") return "Vercel Production environment";
-  return environment === "development" ? "Vercel Development environment" : "server environment (.env.local when running locally)";
+  return environment === "development"
+    ? "Vercel Development environment"
+    : "server environment (.env.local when running locally)";
 }
 
 // Failed sign-ins allowed per window before that Employee ID, or that network address, must wait.
@@ -42,15 +41,9 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    const employeeId =
-      typeof body.employeeId === "string"
-        ? body.employeeId.trim()
-        : "";
+    const employeeId = typeof body.employeeId === "string" ? body.employeeId.trim() : "";
 
-    const password =
-      typeof body.password === "string"
-        ? body.password
-        : "";
+    const password = typeof body.password === "string" ? body.password : "";
 
     if (!employeeId || !password) {
       return NextResponse.json(
@@ -66,6 +59,7 @@ export async function POST(request: Request) {
     const accountKey = `login-id:${employeeId.toUpperCase()}`;
     const wait = Math.max(retryAfter(ipKey, FAILURES_PER_IP), retryAfter(accountKey, FAILURES_PER_ACCOUNT));
     if (wait) return tooManyAttempts(wait);
+
     const failed = () => {
       recordAttempt(ipKey, LOGIN_WINDOW_MS);
       recordAttempt(accountKey, LOGIN_WINDOW_MS);

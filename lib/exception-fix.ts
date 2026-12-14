@@ -9,7 +9,18 @@
  *     pass the account rules; the full editor would refuse a number fix on those.
  *   fields: what the form shows first; the rest stays behind Show all fields.
  */
-export type EntryField = "account" | "applicationNumber" | "orNumber" | "orDate" | "doiTime" | "amount" | "months" | "dateRemitted" | "paymentMethod" | "notes";
+export type EntryField =
+  | "account"
+  | "applicationNumber"
+  | "orNumber"
+  | "orDate"
+  | "doiTime"
+  | "amount"
+  | "months"
+  | "dateRemitted"
+  | "paymentMethod"
+  | "notes";
+
 type FixCategory = "dates" | "sequence" | "amounts" | "duplicates" | "backdated" | "receipts" | "incomplete" | "shared";
 
 const FIXES: Record<FixCategory, { fullEdit: boolean; fields: (isSale: boolean) => EntryField[] }> = {

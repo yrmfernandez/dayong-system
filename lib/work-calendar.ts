@@ -16,17 +16,35 @@ let cached: { at: number; days: DeclaredDay[] } | null = null;
 export async function declaredNonWorkingDays(): Promise<DeclaredDay[]> {
   if (cached && Date.now() - cached.at < 60_000) return cached.days;
   const { attendance } = schema;
+
   const [rows, branches] = await Promise.all([
-    currentDb().select({ date: attendance.attendance_date, branch: attendance.branch }).from(attendance)
+    currentDb()
+      .select({ date: attendance.attendance_date, branch: attendance.branch })
+      .from(attendance)
       .where(and(employeeIs(SYSTEM_EMPLOYEE), eq(attendance.attendance_status, "Non-working Day"))),
     getBranches(),
   ]);
+
   const names = new Map(branches.map((branch) => [branch.id, branch.name]));
-  const days = rows.filter((row) => row.date).map((row) => {
-    const value = String(row.branch ?? "").trim();
-    const all = !value || value === "All branches";
-    return { date: String(row.date).slice(0, 10), allBranches: all, branchNames: all ? [] : value.split(",").map((id) => id.trim()).filter(Boolean).map((id) => names.get(id) ?? id) };
-  });
+
+  const days = rows
+    .filter((row) => row.date)
+    .map((row) => {
+      const value = String(row.branch ?? "").trim();
+      const all = !value || value === "All branches";
+      return {
+        date: String(row.date).slice(0, 10),
+        allBranches: all,
+        branchNames: all
+          ? []
+          : value
+              .split(",")
+              .map((id) => id.trim())
+              .filter(Boolean)
+              .map((id) => names.get(id) ?? id),
+      };
+    });
+
   cached = { at: Date.now(), days };
   return days;
 }

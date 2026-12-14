@@ -11,10 +11,14 @@ export default function Loading() {
         <p className="text-sm text-muted-foreground">Loading the latest figures…</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-28 skeleton rounded-2xl" />)}
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="h-28 skeleton rounded-2xl" />
+        ))}
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
-        {Array.from({ length: 2 }, (_, index) => <div key={index} className="h-64 skeleton rounded-2xl" />)}
+        {Array.from({ length: 2 }, (_, index) => (
+          <div key={index} className="h-64 skeleton rounded-2xl" />
+        ))}
       </div>
     </section>
   );

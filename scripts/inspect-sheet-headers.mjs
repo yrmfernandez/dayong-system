@@ -2,6 +2,7 @@ import nextEnv from "@next/env";
 import { google } from "googleapis";
 
 nextEnv.loadEnvConfig(process.cwd());
+
 const auth = new google.auth.GoogleAuth({
   credentials: {
     client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
@@ -10,17 +11,26 @@ const auth = new google.auth.GoogleAuth({
   scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
   clientOptions: { transporterOptions: { timeout: 15000, retry: false } },
 });
+
 const sheets = google.sheets({ version: "v4", auth });
 const spreadsheetId = process.env.GOOGLE_SHEET_ID;
+
 try {
-  const metadata = await sheets.spreadsheets.get({
-    spreadsheetId,
-    fields: "sheets.properties.title",
-  }, { timeout: 15000, retry: false });
-  const ranges = metadata.data.sheets.map(({ properties }) =>
-    `'${properties.title.replace(/'/g, "''")}'!1:1`,
+  const metadata = await sheets.spreadsheets.get(
+    {
+      spreadsheetId,
+      fields: "sheets.properties.title",
+    },
+    { timeout: 15000, retry: false },
   );
-  const response = await sheets.spreadsheets.values.batchGet({ spreadsheetId, ranges }, { timeout: 15000, retry: false });
+
+  const ranges = metadata.data.sheets.map(({ properties }) => `'${properties.title.replace(/'/g, "''")}'!1:1`);
+
+  const response = await sheets.spreadsheets.values.batchGet(
+    { spreadsheetId, ranges },
+    { timeout: 15000, retry: false },
+  );
+
   for (const sheet of response.data.valueRanges ?? []) {
     console.log(JSON.stringify({ range: sheet.range, headers: sheet.values?.[0] ?? [] }));
   }

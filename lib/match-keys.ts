@@ -2,7 +2,11 @@
 // Edit batch, Collections and MAS submissions each had a copy; one copy keeps them matching the same way. Pure.
 
 /** A name for comparing: trimmed, lower case, spaces collapsed. */
-export const nameKey = (value: unknown) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+export const nameKey = (value: unknown) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 
 /** Whether two names are the same apart from case and spacing. */
 export const sameName = (a: unknown, b: unknown) => nameKey(a) === nameKey(b);

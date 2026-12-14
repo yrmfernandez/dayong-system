@@ -12,7 +12,10 @@ import { currentDb } from "@/lib/db";
  */
 export type Expected = { accounts: number; gross: number };
 const text = (value: unknown) => String(value ?? "").trim();
-const rowsOf = <T,>(result: unknown): T[] => (Array.isArray(result) ? result : (result as { rows?: T[] })?.rows ?? []) as T[];
+
+const rowsOf = <T>(result: unknown): T[] =>
+  (Array.isArray(result) ? result : ((result as { rows?: T[] })?.rows ?? [])) as T[];
+
 const iso = (year: number, month: number, day: number) => {
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
@@ -24,11 +27,13 @@ export function duesIn(doi: string, from: string, to: string) {
   const [fy, fm] = from.split("-").map(Number);
   const [ty, tm] = to.split("-").map(Number);
   const dues: string[] = [];
-  for (let y = fy, m = fm; y < ty || (y === ty && m <= tm); m === 12 ? (y++, m = 1) : m++) {
+
+  for (let y = fy, m = fm; y < ty || (y === ty && m <= tm); m === 12 ? (y++, (m = 1)) : m++) {
     if (y * 12 + m <= dy * 12 + dm) continue; // the DOI's month is the New Sale
     const due = iso(y, m, dd);
     if (due >= from && due <= to) dues.push(due);
   }
+
   return dues;
 }
 
@@ -43,11 +48,16 @@ export async function expectedByMas(from: string, to: string, branches: string[]
   const result = new Map<string, Expected>();
   const names = branches.map((branch) => text(branch).toLowerCase()).filter(Boolean);
   if (!names.length) return result;
-  const rows = rowsOf<{ mas: string; accounts: number; gross: number }>(await currentDb().execute(sql`
+
+  const rows = rowsOf<{ mas: string; accounts: number; gross: number }>(
+    await currentDb().execute(sql`
     with accounts as (
       select mp.enrollment_id, lower(trim(coalesce(mp.mas, ''))) as mas, mp.doi, coalesce(p.base_pay, 0) as rate
       from member_programs mp join programs p on p.program_id = mp.program_id
-      where lower(trim(coalesce(mp.branch, ''))) in (${sql.join(names.map((name) => sql`${name}`), sql`, `)})
+      where lower(trim(coalesce(mp.branch, ''))) in (${sql.join(
+        names.map((name) => sql`${name}`),
+        sql`, `,
+      )})
         and coalesce(mp.account_status, '') not in ('Forfeited', 'Paid', 'Fully Paid') and mp.doi is not null and mp.doi <= ${to}::date
         and trim(coalesce(mp.mas, '')) <> '' and not ${openAccountOfDeceased("mp")}),
     months as (select month::date as month from generate_series(date_trunc('month', ${from}::date), date_trunc('month', ${to}::date), interval '1 month') as month),
@@ -56,7 +66,9 @@ export async function expectedByMas(from: string, to: string, branches: string[]
       select a.mas, a.rate, count(*) as dues from accounts a join months m on m.month > a.doi
       where m.month + (least(extract(day from a.doi)::int, extract(day from m.month + interval '1 month' - interval '1 day')::int) - 1) between ${from}::date and ${to}::date
       group by a.enrollment_id, a.mas, a.rate)
-    select mas, count(*)::int as accounts, round(sum(rate * dues), 2)::float8 as gross from per_account group by mas`));
+    select mas, count(*)::int as accounts, round(sum(rate * dues), 2)::float8 as gross from per_account group by mas`),
+  );
+
   for (const row of rows) result.set(row.mas, { accounts: Number(row.accounts), gross: Number(row.gross) });
   return result;
 }

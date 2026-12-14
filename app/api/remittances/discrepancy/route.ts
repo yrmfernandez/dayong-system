@@ -6,12 +6,22 @@ import { getDiscrepancyBreakdown } from "@/lib/remittance-discrepancy";
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ success: false, message: "Please sign in." }, { status: 401 });
-  if (!canAccessPath(user, "/remittances")) return Response.json({ success: false, message: "You do not have access to Remittances." }, { status: 403 });
+  if (!canAccessPath(user, "/remittances"))
+    return Response.json({ success: false, message: "You do not have access to Remittances." }, { status: 403 });
+
   try {
     const id = new URL(request.url).searchParams.get("id")?.trim() ?? "";
-    const breakdown = await getDiscrepancyBreakdown(id, (await canManageUsers()) || user.roleNames.some(isFinanceFamilyRole) ? "" : user.employeeId);
+
+    const breakdown = await getDiscrepancyBreakdown(
+      id,
+      (await canManageUsers()) || user.roleNames.some(isFinanceFamilyRole) ? "" : user.employeeId,
+    );
+
     return Response.json({ success: true, breakdown }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to explain the difference." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to explain the difference." },
+      { status: 400 },
+    );
   }
 }

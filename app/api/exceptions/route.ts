@@ -10,14 +10,22 @@ import { findExceptions } from "@/lib/exceptions";
 export async function GET(request: Request) {
   const user = await getSessionUser();
   const canFix = await canManageUsers();
-  if (!canFix && !(user && pageTicked(user, "/exceptions"))) return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+  if (!canFix && !(user && pageTicked(user, "/exceptions")))
+    return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+
   try {
     const includeLegacy = new URL(request.url).searchParams.get("legacy") === "1";
     // Fix opens the Edit / Corrections editor for amounts and date order (lib/exception-fix.ts), for those who may use it.
     const canEdit = Boolean(canFix && user && canCorrectEntriesFor(user) && canAccessPath(user, "/entry-corrections"));
-    return Response.json({ success: true, canFix, canEdit, ...(await findExceptions({ includeLegacy })) }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json(
+      { success: true, canFix, canEdit, ...(await findExceptions({ includeLegacy })) },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to check for exceptions." }, { status: 500 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to check for exceptions." },
+      { status: 500 },
+    );
   }
 }
 
@@ -26,12 +34,20 @@ export const PATCH = withEncoder(async (request: Request) => {
   // Day Off locks the day's entries (lib/day-off.ts).
   const dayOff = await refuseOnDayOff();
   if (dayOff) return dayOff;
-  if (!(await canManageUsers())) return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+  if (!(await canManageUsers()))
+    return Response.json({ success: false, message: "Administrator access is required." }, { status: 403 });
+
   try {
     // "This OR number really has no letter" counts only when an Administrator ticked it (lib/or-no-letter.ts).
-    const body = await request.json() as Record<string, unknown>;
-    return Response.json({ success: true, ...(await correctSaleOrCollection({ ...body, orNoLetter: await orNoLetterConfirmed(body.orNoLetter) })) });
+    const body = (await request.json()) as Record<string, unknown>;
+    return Response.json({
+      success: true,
+      ...(await correctSaleOrCollection({ ...body, orNoLetter: await orNoLetterConfirmed(body.orNoLetter) })),
+    });
   } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : "Unable to correct the entry." }, { status: 400 });
+    return Response.json(
+      { success: false, message: error instanceof Error ? error.message : "Unable to correct the entry." },
+      { status: 400 },
+    );
   }
 });

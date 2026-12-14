@@ -4,15 +4,15 @@ import { userWithPageAccess } from "@/lib/auth-server";
 import { findMemberByNumber, findMemberProgramEnrollment } from "@/lib/member-records";
 
 export async function GET(request: Request) {
-  if (!(await userWithPageAccess("/new-sales"))) return NextResponse.json({ success: false, message: "You do not have access to New Sales." }, { status: 403 });
+  if (!(await userWithPageAccess("/new-sales")))
+    return NextResponse.json({ success: false, message: "You do not have access to New Sales." }, { status: 403 });
+
   try {
     const { searchParams } = new URL(request.url);
 
-    const memberNumber =
-      searchParams.get("memberNumber")?.trim() ?? "";
+    const memberNumber = searchParams.get("memberNumber")?.trim() ?? "";
 
-    const programId =
-      searchParams.get("programId")?.trim() ?? "";
+    const programId = searchParams.get("programId")?.trim() ?? "";
 
     if (!memberNumber) {
       return NextResponse.json(
@@ -46,17 +46,13 @@ export async function GET(request: Request) {
       );
     }
 
-    const enrollment = await findMemberProgramEnrollment(
-      member.memberNumber,
-      programId,
-    );
+    const enrollment = await findMemberProgramEnrollment(member.memberNumber, programId);
 
     if (enrollment) {
       return NextResponse.json({
         success: true,
         enrolled: true,
-        message:
-          `Member ${member.memberNumber} is already enrolled in program ${programId}.`,
+        message: `Member ${member.memberNumber} is already enrolled in program ${programId}.`,
         enrollmentId: enrollment.enrollmentId,
         memberNumber: member.memberNumber,
         programId,

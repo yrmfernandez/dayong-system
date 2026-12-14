@@ -23,7 +23,8 @@ test("months, ranges and things that are not dates", () => {
   assert.equal(formatMonth("2026-10"), "Oct 2026");
   assert.equal(formatRange("2026-10-04", "2026-10-10"), "Oct 4, 2026 – Oct 10, 2026");
   assert.equal(formatRange("2026-10-04", "2026-10-04"), "Oct 4, 2026");
-  for (const value of ["", "—", "Not recorded", "Unremitted"]) assert.equal(formatDate(value), value, "labels pass through unchanged");
+  for (const value of ["", "—", "Not recorded", "Unremitted"])
+    assert.equal(formatDate(value), value, "labels pass through unchanged");
   assert.equal(formatDate(null), "");
   assert.equal(formatDate("2026-13-01"), "2026-13-01", "not a real month: shown as it is");
 });

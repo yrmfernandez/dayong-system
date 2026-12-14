@@ -15,7 +15,9 @@ const url = process.env.DIRECT_DATABASE_URL;
 if (!url) throw new Error("Missing DIRECT_DATABASE_URL.");
 const sql = postgres(url, { max: 1, connect_timeout: 15, onnotice: () => {} });
 const actor = "Older clearing covers correction";
-const reason = "Owner requested correction of older clearings ticked Both although only New Sales or Collections were remitted; retain only the kind with encoded entries.";
+
+const reason =
+  "Owner requested correction of older clearings ticked Both although only New Sales or Collections were remitted; retain only the kind with encoded entries.";
 
 try {
   await sql.begin(async (tx) => {
@@ -24,6 +26,7 @@ try {
     await tx`set transaction isolation level repeatable read`;
     if (apply) await tx`lock table clearings, sales, collections in share row exclusive mode`;
     const [{ today }] = await tx`select (now() at time zone 'Asia/Manila')::date::text as today`;
+
     const rows = await tx`
       with live as (
         select *, to_char(cleared_at at time zone 'Asia/Manila', 'YYYY-MM-DD HH24:MI') as stamp
@@ -57,32 +60,63 @@ try {
       from live l left join owned o using (clearing_id)
       where l.cleared_date < ${today}::date and l.covers = 'Both'
       group by l.clearing_id, l.cleared_date, l.covers order by l.cleared_date, l.clearing_id`;
-    const changes = rows.filter((row) => (row.sales > 0) !== (row.collections > 0))
+
+    const changes = rows
+      .filter((row) => row.sales > 0 !== row.collections > 0)
       .map((row) => ({ ...row, next: row.sales > 0 ? "New Sales" : "Collections" }));
+
     const empty = rows.filter((row) => !row.sales && !row.collections);
-    console.log(`${apply ? "APPLY" : "PREVIEW"}; Manila today ${today}; project ${/postgres\.([a-z0-9]+)[:@]/.exec(url)?.[1] ?? "unknown"}`);
-    for (const row of changes) console.log(`${row.id} | ${row.day} | Both -> ${row.next} | sales ${row.sales}, collections ${row.collections}, approved ${row.approved}`);
-    console.log(`${changes.length} corrections; ${empty.length} empty Both lines left for review; ${rows.length - changes.length - empty.length} lines contain both kinds.`);
+
+    console.log(
+      `${apply ? "APPLY" : "PREVIEW"}; Manila today ${today}; project ${/postgres\.([a-z0-9]+)[:@]/.exec(url)?.[1] ?? "unknown"}`,
+    );
+
+    for (const row of changes)
+      console.log(
+        `${row.id} | ${row.day} | Both -> ${row.next} | sales ${row.sales}, collections ${row.collections}, approved ${row.approved}`,
+      );
+
+    console.log(
+      `${changes.length} corrections; ${empty.length} empty Both lines left for review; ${rows.length - changes.length - empty.length} lines contain both kinds.`,
+    );
+
     for (const row of empty) console.log(`REVIEW ${row.id} | ${row.day} | no encoded entries`);
     if (!apply || !changes.length) return;
     await tx`select set_config('app.user_name', ${actor}, true)`;
     const correctionId = `COR-CLR-${Date.now().toString(36).toUpperCase()}`;
+
     for (const row of changes) {
       const updated = await tx`update clearings set covers = ${row.next}
         where clearing_id = ${row.id} and covers = 'Both' and status <> 'Removed' and cleared_date < ${today}::date
         returning clearing_id`;
+
       if (updated.length !== 1) throw new Error(`${row.id}: update guard failed.`);
     }
+
     await tx`insert into record_corrections ${tx({
-      correction_id: correctionId, module: actor, record_id: "clearings", reason,
+      correction_id: correctionId,
+      module: actor,
+      record_id: "clearings",
+      reason,
       before_json: changes.map(({ id, day, covers, sales, collections }) => ({ id, day, covers, sales, collections })),
       after_json: changes.map(({ id, next }) => ({ id, covers: next })),
-      corrected_at: new Date().toISOString(), encoded_by_name: actor, encoded_at: new Date().toISOString(),
+      corrected_at: new Date().toISOString(),
+      encoded_by_name: actor,
+      encoded_at: new Date().toISOString(),
     })}`;
-    const saved = await tx`select clearing_id as id, covers from clearings where clearing_id in ${tx(changes.map((row) => row.id))}`;
-    if (saved.length !== changes.length || saved.some((row) => row.covers !== changes.find((change) => change.id === row.id)?.next)) throw new Error("Readback failed.");
+
+    const saved =
+      await tx`select clearing_id as id, covers from clearings where clearing_id in ${tx(changes.map((row) => row.id))}`;
+
+    if (
+      saved.length !== changes.length ||
+      saved.some((row) => row.covers !== changes.find((change) => change.id === row.id)?.next)
+    )
+      throw new Error("Readback failed.");
+
     const audits = await tx`select distinct record_id from audit_log where table_name = 'clearings'
       and record_id in ${tx(changes.map((row) => row.id))} and user_name = ${actor} and logged_at >= transaction_timestamp()`;
+
     if (audits.length !== changes.length) throw new Error("Audit verification failed; rolling back.");
     console.log(`Verified ${saved.length} corrections and audit records; Record Corrections ${correctionId}.`);
   });

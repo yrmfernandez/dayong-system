@@ -19,7 +19,10 @@ export function oldestPendingSave() {
 
 export function onSaveQueueChange(listener: () => void) {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 const isOwnSave = (input: RequestInfo | URL, init?: RequestInit) => {
@@ -29,7 +32,9 @@ const isOwnSave = (input: RequestInfo | URL, init?: RequestInit) => {
     if (method === "GET" || method === "HEAD") return false;
     const url = new URL(request ? request.url : String(input), window.location.href);
     return url.origin === window.location.origin && url.pathname.startsWith("/api/");
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 };
 
 export function installSaveQueue() {
@@ -38,11 +43,15 @@ export function installSaveQueue() {
   if (marked.dayongSaveQueue) return;
   marked.dayongSaveQueue = true;
   const original = window.fetch.bind(window);
+
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     if (!isOwnSave(input, init)) return original(input, init);
     const id = ++nextId;
     pending.set(id, Date.now());
     notify();
-    return original(input, init).finally(() => { pending.delete(id); notify(); });
+    return original(input, init).finally(() => {
+      pending.delete(id);
+      notify();
+    });
   };
 }

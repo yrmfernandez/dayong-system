@@ -20,6 +20,7 @@ export const INCIDENT_CATEGORIES = [
 /** How serious it is: Minor (can wait), Major (affects the work), Urgent (needs action today). */
 export const INCIDENT_SEVERITIES = ["Minor", "Major", "Urgent"] as const;
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
+
 export const INCIDENT_SEVERITY_HINTS: Record<IncidentSeverity, string> = {
   Minor: "Can wait; work goes on",
   Major: "Affects the work of the office",
@@ -36,19 +37,55 @@ export const INCIDENT_FILE_ACCEPT = DECEASED_FILE_ACCEPT;
 export const MAX_INCIDENT_FILE_BYTES = MAX_DECEASED_FILE_BYTES;
 export const MAX_INCIDENT_FILES = 20;
 
-export type IncidentFile = { id: string; name: string; type: string; size: number; uploadedAt: string; uploadedBy: string; uploadedById: string };
-export type IncidentNote = { id: string; body: string; progressTo: IncidentProgress | ""; byHandler: boolean; by: string; at: string };
+export type IncidentFile = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  uploadedAt: string;
+  uploadedBy: string;
+  uploadedById: string;
+};
+
+export type IncidentNote = {
+  id: string;
+  body: string;
+  progressTo: IncidentProgress | "";
+  byHandler: boolean;
+  by: string;
+  at: string;
+};
 
 export type IncidentReport = {
-  id: string; employeeId: string; employeeName: string; branch: string;
-  category: string; categoryOther: string; severity: IncidentSeverity; title: string;
-  occurredOn: string; occurredTime: string; location: string; description: string;
-  peopleInvolved: string; actionTaken: string; estimatedCost: number | null;
-  progress: IncidentProgress; resolution: string; handledBy: string; handledAt: string; resolvedAt: string;
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branch: string;
+  category: string;
+  categoryOther: string;
+  severity: IncidentSeverity;
+  title: string;
+  occurredOn: string;
+  occurredTime: string;
+  location: string;
+  description: string;
+  peopleInvolved: string;
+  actionTaken: string;
+  estimatedCost: number | null;
+  progress: IncidentProgress;
+  resolution: string;
+  handledBy: string;
+  handledAt: string;
+  resolvedAt: string;
   /** A handler changed or wrote on it after the clerk last opened it. */
   unseenUpdate: boolean;
-  status: "Active" | "Removed"; removedReason: string; removedAt: string; addedAt: string; updatedAt: string;
-  files: IncidentFile[]; notes: IncidentNote[];
+  status: "Active" | "Removed";
+  removedReason: string;
+  removedAt: string;
+  addedAt: string;
+  updatedAt: string;
+  files: IncidentFile[];
+  notes: IncidentNote[];
 };
 
 /** The category in words: the label, or what was typed for Other. */

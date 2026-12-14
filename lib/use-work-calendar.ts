@@ -10,13 +10,19 @@ import type { DeclaredDay } from "@/lib/working-days";
  */
 export function useDeclaredNonWorkingDays() {
   const [days, setDays] = useState<DeclaredDay[]>([]);
+
   useEffect(() => {
     const controller = new AbortController();
+
     fetch("/api/work-calendar", { signal: controller.signal })
       .then((response) => response.json())
-      .then((result) => { if (result.success) setDays(result.days); })
+      .then((result) => {
+        if (result.success) setDays(result.days);
+      })
       .catch(() => undefined);
+
     return () => controller.abort();
   }, []);
+
   return days;
 }

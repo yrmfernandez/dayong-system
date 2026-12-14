@@ -14,7 +14,10 @@ const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
 
 /** e.g. `k7mq-x3tn-p9wd`: 12 random characters (about 59 bits), grouped for reading. */
 export function generateOneTimePassword() {
-  const groups = Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join(""));
+  const groups = Array.from({ length: 3 }, () =>
+    Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join(""),
+  );
+
   return groups.join("-");
 }
 
@@ -37,7 +40,7 @@ function readStored(stored: string) {
 /** Whether `password` matches the stored value, whether that was a one-time password, and whether it has expired. */
 export async function checkPassword(password: string, stored: string, now = Date.now()) {
   const { hash, oneTime, issuedAt } = readStored(stored);
-  const matches = Boolean(hash) && await bcrypt.compare(password, hash);
+  const matches = Boolean(hash) && (await bcrypt.compare(password, hash));
   const expired = oneTime && now - issuedAt > ONE_TIME_PASSWORD_HOURS * 60 * 60 * 1000;
   return { matches, oneTime, expired };
 }

@@ -18,6 +18,7 @@ const sql = postgres(url, { max: 1, onnotice: () => {} });
 
 try {
   console.log(`Supabase project: ${project}\n`);
+
   const collections = await sql`
     select s.submission_id as id, s.status, s.branch, s.mas, s.clearing_id, s.submitted_at, s.entry_count as total,
       count(distinct e->>'enrollmentId') filter (where exists (
@@ -26,6 +27,7 @@ try {
       (select status from clearings k where k.clearing_id = s.clearing_id) as clearing_status
     from collection_submissions s cross join lateral jsonb_array_elements(s.entries) e
     where s.status in ('Submitted', 'Remitted') group by s.submission_id order by s.submitted_at`;
+
   const sales = await sql`
     select s.submission_id as id, s.status, s.branch, s.mas, s.clearing_id, s.submitted_at, s.sale_count as total,
       count(*) filter (where exists (
@@ -35,13 +37,22 @@ try {
       (select status from clearings k where k.clearing_id = s.clearing_id) as clearing_status
     from sale_submissions s cross join lateral jsonb_array_elements(s.sales) c
     where s.status in ('Submitted', 'Remitted') group by s.submission_id order by s.submitted_at`;
-  for (const [page, rows] of [["Collections", collections], ["New Sales", sales]]) {
+
+  for (const [page, rows] of [
+    ["Collections", collections],
+    ["New Sales", sales],
+  ]) {
     const stuck = rows.filter((row) => Number(row.saved) > 0);
     console.log(`${page}: ${rows.length} batch(es) waiting, ${stuck.length} with items already saved`);
+
     for (const row of stuck) {
       const all = Number(row.saved) >= Number(row.total);
-      console.log(`  ${row.id} · ${row.mas} · ${row.branch} · ${row.status} · submitted ${new Date(row.submitted_at).toISOString().slice(0, 16)} · ${row.saved} of ${row.total} saved · ${all ? "close with Already saved" : "Review, remove the saved ones, save the rest"}${row.clearing_id ? ` · clearing ${row.clearing_id} (${row.clearing_status ?? "missing"})` : ""}`);
+
+      console.log(
+        `  ${row.id} · ${row.mas} · ${row.branch} · ${row.status} · submitted ${new Date(row.submitted_at).toISOString().slice(0, 16)} · ${row.saved} of ${row.total} saved · ${all ? "close with Already saved" : "Review, remove the saved ones, save the rest"}${row.clearing_id ? ` · clearing ${row.clearing_id} (${row.clearing_status ?? "missing"})` : ""}`,
+      );
     }
+
     console.log("");
   }
 } finally {

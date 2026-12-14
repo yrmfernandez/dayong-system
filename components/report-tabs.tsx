@@ -10,9 +10,15 @@ type Kind = "daily" | "weekly" | "monthly" | "yearly";
 const TABS: Array<{ id: Kind; label: string; icon: typeof CalendarDays; description: string }> = [
   { id: "daily", label: "Daily", icon: CalendarDays, description: "One day, by MAS." },
   { id: "weekly", label: "Weekly", icon: CalendarRange, description: "Your own dates, submitted for audit; by date." },
-  { id: "monthly", label: "Monthly", icon: Calendar, description: "Your approved weekly reports, submitted for audit; by week." },
+  {
+    id: "monthly",
+    label: "Monthly",
+    icon: Calendar,
+    description: "Your approved weekly reports, submitted for audit; by week.",
+  },
   { id: "yearly", label: "Yearly", icon: BarChart3, description: "One year, by month." },
 ];
+
 const isKind = (value: string | null): value is Kind => TABS.some((tab) => tab.id === value);
 
 /**
@@ -42,8 +48,16 @@ export function ReportTabs({ review = false }: { review?: boolean }) {
       <div className="overflow-x-auto border-b print:hidden">
         <div className="flex min-w-max gap-1" role="tablist" aria-label="Report period">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" role="tab" aria-selected={kind === id} onClick={() => choose(id)} className={`inline-flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium ${kind === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>
-              <Icon className="size-4" />{label}
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={kind === id}
+              onClick={() => choose(id)}
+              className={`inline-flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium ${kind === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}
+            >
+              <Icon className="size-4" />
+              {label}
             </button>
           ))}
         </div>

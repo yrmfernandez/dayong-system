@@ -10,7 +10,10 @@ export default function CompanyReportsPage() {
     <section className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold">Company Reports</h1>
-        <p className="text-sm text-muted-foreground">Every branch&apos;s New Sales and Collections for the period, the cash picture, and breakdowns by branch, program, MAS / Collector, day and Entry Clerk. Each Entry Clerk&apos;s own report is in Report Review.</p>
+        <p className="text-sm text-muted-foreground">
+          Every branch&apos;s New Sales and Collections for the period, the cash picture, and breakdowns by branch,
+          program, MAS / Collector, day and Entry Clerk. Each Entry Clerk&apos;s own report is in Report Review.
+        </p>
       </div>
       <CompanyReports />
     </section>

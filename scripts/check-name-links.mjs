@@ -15,40 +15,64 @@ import postgres from "postgres";
 nextEnv.loadEnvConfig(process.cwd());
 const sql = postgres(process.env.DIRECT_DATABASE_URL, { max: 1, connect_timeout: 15, onnotice: () => {} });
 const ref = /postgres\.([a-z0-9]+)[:@]/.exec(process.env.DIRECT_DATABASE_URL ?? "")?.[1] ?? "?";
+
 const TABLES = [
-  ["sales", "branch", "branch_id", "mas", "mas_employee_id"], ["collections", "branch", "branch_id", "mas", "mas_employee_id"],
-  ["remittances", "branch", "branch_id", "mas", "mas_employee_id"], ["member_programs", "branch", "branch_id", "mas", "mas_employee_id"],
-  ["bank_deposits", "branch", "branch_id", "mas", "mas_employee_id"], ["expenses", "branch", "branch_id", "", ""],
-  ["cash_transactions", "branch", "branch_id", "", ""], ["attendance", "branch", "branch_id", "", ""],
+  ["sales", "branch", "branch_id", "mas", "mas_employee_id"],
+  ["collections", "branch", "branch_id", "mas", "mas_employee_id"],
+  ["remittances", "branch", "branch_id", "mas", "mas_employee_id"],
+  ["member_programs", "branch", "branch_id", "mas", "mas_employee_id"],
+  ["bank_deposits", "branch", "branch_id", "mas", "mas_employee_id"],
+  ["expenses", "branch", "branch_id", "", ""],
+  ["cash_transactions", "branch", "branch_id", "", ""],
+  ["attendance", "branch", "branch_id", "", ""],
 ];
 
 try {
   console.log(`Database ${ref} (read only)`);
-  const shared = await sql`select lower(trim(full_name)) as name, array_agg(employee_id || ' (' || coalesce(nullif(employment_status, ''), '?') || ')' order by employee_id) as ids
+
+  const shared =
+    await sql`select lower(trim(full_name)) as name, array_agg(employee_id || ' (' || coalesce(nullif(employment_status, ''), '?') || ')' order by employee_id) as ids
     from employees where trim(coalesce(full_name, '')) <> '' group by 1 having count(*) > 1 order by 1`;
+
   console.log(`\nEmployees sharing a full name: ${shared.length}`);
+
   for (const row of shared) {
     const ids = row.ids.map((label) => label.split(" ")[0]);
+
     const [linked] = await sql`select
         (select count(*)::int from sales where mas_employee_id in ${sql(ids)}) as sales,
         (select count(*)::int from collections where mas_employee_id in ${sql(ids)} or accountable_employee_id in ${sql(ids)}) as collections,
         (select count(*)::int from member_programs where mas_employee_id in ${sql(ids)}) as accounts`;
-    console.log(`  ${row.name}: ${row.ids.join(", ")} · linked sales ${linked.sales}, collections ${linked.collections}, accounts ${linked.accounts}`);
+
+    console.log(
+      `  ${row.name}: ${row.ids.join(", ")} · linked sales ${linked.sales}, collections ${linked.collections}, accounts ${linked.accounts}`,
+    );
   }
+
   for (const [table, branchCol, branchLink, masCol, masLink] of TABLES) {
     const [{ total }] = await sql`select count(*)::int as total from ${sql(table)}`;
-    const [branch] = await sql`select count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(branchCol)}, '')) <> '' and ${sql(branchLink)} is null`;
+
+    const [branch] =
+      await sql`select count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(branchCol)}, '')) <> '' and ${sql(branchLink)} is null`;
+
     let line = `\n${table}: ${total} records · branch name without link ${branch.n}`;
     let mas = { n: 0 };
-    if (masCol) [mas] = await sql`select count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(masCol)}, '')) <> '' and ${sql(masLink)} is null`;
+    if (masCol)
+      [mas] =
+        await sql`select count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(masCol)}, '')) <> '' and ${sql(masLink)} is null`;
     if (masCol) line += ` · MAS name without link ${mas.n}`;
+
     if (table === "collections") {
       // Who collected the cash on old collections: a collector name with no link counts by name (lib/person-scope.ts).
-      const [collector] = await sql`select count(*)::int as n from collections where accountable_employee_id is null and trim(coalesce(accountable_name, '')) <> ''
+      const [collector] =
+        await sql`select count(*)::int as n from collections where accountable_employee_id is null and trim(coalesce(accountable_name, '')) <> ''
         and lower(trim(accountable_name)) <> lower(trim(coalesce(mas, '')))`;
+
       line += ` · collector name without link ${collector.n}`;
     }
+
     console.log(line);
+
     if (table === "collections") {
       // For the owner to confirm (relink in config/employee-merges.json): an old collector name is usually an older
       // spelling of the MAS on the same collections. Per name: the linked MAS found most on its collections, and how often.
@@ -61,11 +85,23 @@ try {
         select t.name, t.total, r.mas_employee_id, e.full_name, coalesce(r.n, 0) as n from totals t
           left join ranked r on r.name = t.name and r.rank = 1 left join employees e on e.employee_id = r.mas_employee_id
           order by t.total desc limit 40`;
-      if (suggestions.length) console.log("    Old collector names and the MAS most often on the same collections (confirm before relinking):");
-      for (const row of suggestions) console.log(`      "${row.name}" (${row.total}): ${row.mas_employee_id ? `${row.full_name} [${row.mas_employee_id}] on ${row.n} (${Math.round((row.n / row.total) * 100)}%)` : "no linked MAS"}`);
+
+      if (suggestions.length)
+        console.log(
+          "    Old collector names and the MAS most often on the same collections (confirm before relinking):",
+        );
+      for (const row of suggestions)
+        console.log(
+          `      "${row.name}" (${row.total}): ${row.mas_employee_id ? `${row.full_name} [${row.mas_employee_id}] on ${row.n} (${Math.round((row.n / row.total) * 100)}%)` : "no linked MAS"}`,
+        );
     }
-    if (branch.n) for (const row of await sql`select trim(${sql(branchCol)}) as name, count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(branchCol)}, '')) <> '' and ${sql(branchLink)} is null group by 1 order by 2 desc limit 8`) console.log(`    branch "${row.name}": ${row.n}`);
-    if (mas.n) for (const row of await sql`select trim(${sql(masCol)}) as name, count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(masCol)}, '')) <> '' and ${sql(masLink)} is null group by 1 order by 2 desc limit 8`) console.log(`    MAS "${row.name}": ${row.n}`);
+
+    if (branch.n)
+      for (const row of await sql`select trim(${sql(branchCol)}) as name, count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(branchCol)}, '')) <> '' and ${sql(branchLink)} is null group by 1 order by 2 desc limit 8`)
+        console.log(`    branch "${row.name}": ${row.n}`);
+    if (mas.n)
+      for (const row of await sql`select trim(${sql(masCol)}) as name, count(*)::int as n from ${sql(table)} where trim(coalesce(${sql(masCol)}, '')) <> '' and ${sql(masLink)} is null group by 1 order by 2 desc limit 8`)
+        console.log(`    MAS "${row.name}": ${row.n}`);
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
