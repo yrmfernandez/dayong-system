@@ -100,9 +100,6 @@ export async function clerkPeriods(employeeId: string, kind: PeriodKind, db: Que
   return numberWeeks(weeklies, monthlies);
 }
 
-/** "Week 2 of October 2026". */
-export const weekName = (period: { week: number; monthLabel: string }) => (period.week ? `Week ${period.week} of ${monthName(period.monthLabel)}` : "");
-
 export const periodContaining = (periods: ClerkPeriod[], date: string) => periods.find((period) => period.start <= date && date <= period.end) ?? null;
 
 /** The day the clerk's next weekly starts: the day after their last weekly ended ("" before their first). */

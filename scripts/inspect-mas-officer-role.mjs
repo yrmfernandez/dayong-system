@@ -5,7 +5,6 @@
  *   node scripts/check-database.mjs
  */
 import nextEnv from "@next/env";
-import fs from "node:fs";
 import postgres from "postgres";
 
 nextEnv.loadEnvConfig(process.cwd());

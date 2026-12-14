@@ -51,7 +51,6 @@ export type LoadedAccount = Account & {
   /** The member's status is Deceased. */
   memberDeceased?: boolean;
 };
-export type AccountData = Awaited<ReturnType<typeof loadAccountData>>;
 
 const text = (value: string | null | undefined) => (value ?? "").trim();
 // SURNAME, FIRST MIDDLE JR., as on Members: the extension (JR., SR., III) tells apart a father and son of the same name.

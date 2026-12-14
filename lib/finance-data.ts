@@ -1,4 +1,4 @@
-﻿import { and, desc, eq } from "drizzle-orm";
+﻿import { and, eq } from "drizzle-orm";
 
 import { currentDb, encodedBy, inTransaction, schema } from "@/lib/db";
 import { getEncoder } from "@/lib/encoder-context";
@@ -172,7 +172,3 @@ export async function voidFinanceRecord(kind: "expense" | "cash", id: string, re
   });
 }
 
-/** The latest cash transactions for a reference (e.g. a payroll run or vendor bill), newest first. */
-export async function cashTransactionsFor(referenceType: string, referenceId: string) {
-  return currentDb().select().from(cashTable).where(and(eq(cashTable.reference_type, referenceType), eq(cashTable.reference_id, referenceId))).orderBy(desc(cashTable.created_at));
-}

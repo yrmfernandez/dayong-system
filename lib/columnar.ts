@@ -100,4 +100,3 @@ export async function columnarReport(viewer: { employeeId: string; everyBranch: 
     totals: { accounts: sum((group) => group.totals.accounts), amount: sum((group) => group.totals.amount), incentive: sum((group) => group.totals.incentive), net: sum((group) => group.totals.net), fidelity: sum((group) => group.fidelity), remit: sum((group) => group.totals.remit) },
   };
 }
-export type ColumnarReport = Awaited<ReturnType<typeof columnarReport>>;

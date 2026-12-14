@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, isNull, type SQL } from "drizzle-orm";
 
 import { currentDb, encodedBy, getDb, schema } from "@/lib/db";
 import { currentEncoder } from "@/lib/encoder-context";
@@ -164,13 +164,6 @@ export async function updateAttendanceRecord(
     ...(actor ? { updated_by_user_id: actor.userId, updated_by_employee_id: actor.employeeId, updated_by_name: actor.name } : {}) })
     .where(eq(attendanceTable.attendance_id, record.id)).returning({ id: attendanceTable.attendance_id });
   if (!updated.length) throw new Error("That attendance record no longer exists. Reload the page.");
-}
-
-/** Deletes the given attendance records by ID; returns how many were removed. Each deleted row is kept in the Audit Log. */
-export async function deleteAttendanceRecords(ids: string[]) {
-  const wanted = [...new Set(ids.filter(Boolean))];
-  if (!wanted.length) return 0;
-  return (await currentDb().delete(attendanceTable).where(inArray(attendanceTable.attendance_id, wanted)).returning({ id: attendanceTable.attendance_id })).length;
 }
 
 export async function getAttendanceRecordsForDate(

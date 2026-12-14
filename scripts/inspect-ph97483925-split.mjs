@@ -22,7 +22,6 @@ try{
   if(col<0)continue;
   for(const [i,row] of rows.entries()){
    if(words(row[col])!==base)continue;
-   const cell=k=>row[header.findIndex(v=>key(v)===key(k))];
    const sourceRow=tab.firstRow+i+1;
    const ref=`Data-Base-Old|${tab.title}|${sourceRow}`;
    const saleId='SALE-LEG-'+createHash('sha1').update(ref).digest('hex').slice(0,10).toUpperCase();

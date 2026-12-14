@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Git-ignored: the old system's private data and one-off checks on it (never part of the app).
     "legacy-data/**",
   ]),
+  // `const { row_seq, ...rest } = row` takes a field out on purpose: the named field is not an unused variable.
+  { rules: { "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }] } },
   // CommonJS scripts (.cjs) load modules with require(); that is their module system, not a style choice.
   { files: ["**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
 ]);

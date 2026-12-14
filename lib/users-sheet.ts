@@ -1,5 +1,4 @@
 import { GOOGLE_SHEET_ID, sheets } from "@/lib/google-sheets";
-import { columnName } from "@/lib/encoder-schema";
 import { canonicalHeader } from "@/lib/sheet-headers";
 
 // Users columns are located by header so reads survive the removal of the legacy username column.
@@ -63,8 +62,6 @@ export async function loadUsers() {
   const response = await sheets.spreadsheets.values.get({ spreadsheetId: GOOGLE_SHEET_ID, range: USERS_RANGE });
   return readUserRows(response.data.values ?? []);
 }
-
-export const userCell = (column: number, rowNumber: number) => `Users!${columnName(column + 1)}${rowNumber}`;
 
 export function assertUsernameColumnRemoved(columns: UserColumns) {
   if (columns.legacyUsername >= 0) throw new Error("Run npm run sheets:employee-login -- --apply to remove the legacy username column before creating accounts.");

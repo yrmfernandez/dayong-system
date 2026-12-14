@@ -20,7 +20,3 @@ export async function shortCached<T>(key: string, ms: number, read: () => Promis
   data.catch(() => { if (cache.get(key)?.data === data) cache.delete(key); });
   return structuredClone(await data);
 }
-
-export function clearShortCache() {
-  store.dayongShortCache?.clear();
-}

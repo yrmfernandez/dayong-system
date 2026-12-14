@@ -250,12 +250,6 @@ export function visibleNavigation(role: string, access: AccessContext): NavSecti
   return placed;
 }
 
-export function isInWorkspace(role: string, pathname: string, access?: AccessContext) {
-  if (pathname === "/settings") return true;
-  const sections = access ? visibleNavigation(role, access) : workspaceFor(role);
-  return sections.some((section) => section.items.some((item) => routeMatches(pathname, item.href)));
-}
-
 /** Section and page labels for the top bar breadcrumb. */
 export function locatePage(pathname: string, sections: NavSection[]) {
   if (pathname === "/settings") return { section: "Account", title: "Settings" };

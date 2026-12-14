@@ -6,7 +6,7 @@ import { writeProgramIncentives } from "@/lib/program-incentive-store";
 import { getEmployees } from "@/lib/employees";
 import { EMPLOYEE_ID_FORMAT_MESSAGE, isEmployeeIdFormat } from "@/lib/employee-id";
 import { parsePageAccess } from "@/lib/roles";
-import { normalizeAgeRestriction, type AgeRestriction } from "@/lib/program-age";
+import { normalizeAgeRestriction } from "@/lib/program-age";
 import { normalizeSaleIncentive } from "@/lib/remittance";
 import { normalizeFlexibleBasePay, normalizeMonthlyMaximum } from "@/lib/program-payment-limit.mjs";
 import { assertUsernameColumnRemoved, loadUsers, readUserRows, USERS_RANGE } from "@/lib/users-sheet";
@@ -19,18 +19,6 @@ import { GOOGLE_SHEET_ID, sheets } from "@/lib/google-sheets";
 /* =========================================================
    PROGRAMS
 ========================================================= */
-
-export type ProgramSheetData = {
-  id: string;
-  code: string;
-  name: string;
-  basePay: number;
-  status: "active" | "inactive";
-  description: string;
-  registrationFeeRequired: boolean;
-  registrationAmount: number;
-  payBalanceTotal: number;
-} & AgeRestriction;
 
 export type BranchSheetData = {
   id: string;

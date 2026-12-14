@@ -27,13 +27,6 @@ export function normalizeAgeRestriction(input: { ageRestricted?: unknown; minAge
   return { ageRestricted, minAge, maxAge };
 }
 
-/** Sheet cells for Programs!N:P. */
-export const ageRestrictionCells = (restriction: AgeRestriction) => [
-  restriction.ageRestricted ? "Yes" : "No",
-  restriction.minAge ?? "",
-  restriction.maxAge ?? "",
-];
-
 export function describeAgeRestriction(restriction: AgeRestriction) {
   if (!restriction.ageRestricted || restriction.minAge === null) return "No age restriction";
   return restriction.maxAge === null ? `Ages ${restriction.minAge} and above` : `Ages ${restriction.minAge} to ${restriction.maxAge}`;

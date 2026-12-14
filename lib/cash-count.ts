@@ -9,8 +9,6 @@ export type CashCount = Partial<Record<(typeof DENOMINATIONS)[number], number>>;
 // Added up in centavos so 0.1 + 0.05 … stays exact.
 export const cashCountTotal = (count: CashCount) => DENOMINATIONS.reduce((cents, value) => cents + Math.round(value * 100) * (Math.max(0, Math.floor(count[value] ?? 0))), 0) / 100;
 
-export const formatCashCount = (count: CashCount) => DENOMINATIONS.filter((value) => (count[value] ?? 0) > 0).map((value) => `${value}x${Math.floor(count[value] ?? 0)}`).join(", ");
-
 /** Reads "1000x3, 500x1, 0.25x4" (".25x4" too); null when the text is not a valid count. */
 export function parseCashCount(text: string): CashCount | null {
   const count: CashCount = {};

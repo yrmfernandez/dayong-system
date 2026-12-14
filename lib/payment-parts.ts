@@ -7,7 +7,6 @@
  *
  * No runtime imports: the forms, the save routes and the tests use it as is.
  */
-export const SAME_AS_REMITTANCE = "";
 const text = (value: unknown) => String(value ?? "").trim();
 const cents = (value: number) => Math.round((Number(value) || 0) * 100);
 

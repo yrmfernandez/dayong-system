@@ -6,7 +6,3 @@ export function canonicalHeader(value: unknown): string {
     .replace(/^_+|_+$/g, "")
     .toLowerCase();
 }
-
-export function headerMatches(actual: unknown, expectedDisplayHeader: string): boolean {
-  return canonicalHeader(actual) === canonicalHeader(expectedDisplayHeader);
-}

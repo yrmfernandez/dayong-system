@@ -271,7 +271,6 @@ export async function deceasedFullPayments(employeeId: string, to: string) {
     throw error;
   }
 }
-export type DeceasedFullPayment = Awaited<ReturnType<typeof deceasedFullPayments>>[number];
 
 async function filesFor(ids: string[]) {
   if (!ids.length) return new Map<string, DeceasedFile[]>();

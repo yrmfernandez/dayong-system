@@ -39,7 +39,6 @@ function toRequest(row: typeof requests.$inferSelect) {
     reviewedBy: text(row.reviewed_by_name), reviewedAt: text(row.reviewed_at), reviewNote: text(row.review_note),
   };
 }
-export type DropoutRequest = ReturnType<typeof toRequest>;
 
 /** Members with an active account in the clerk's branches (every branch for an Administrator), by PH number or name. */
 export async function searchDropoutMembers(user: SessionUser, query: string) {

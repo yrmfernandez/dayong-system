@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import nextEnv from '@next/env';
 import postgres from 'postgres';
 import { loadLegacySources } from './legacy-sources.mjs';
-import { accountState, monthIndex, monthName, todayInManila } from '../lib/account-rules.ts';
+import { accountState, monthIndex, todayInManila } from '../lib/account-rules.ts';
 nextEnv.loadEnvConfig(process.cwd());
 const norm = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const receipt = (v) => norm(String(v ?? '').replace(/\s*\((duplicated|to be checked)\)\s*$/i, ''));

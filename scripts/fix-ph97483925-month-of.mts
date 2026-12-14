@@ -19,7 +19,7 @@ const project = /postgres\.([a-z0-9]+)[:@]/.exec(process.env.DIRECT_DATABASE_URL
 const { runAsSystem } = await import("../lib/encoder-context");
 const { inTransaction, schema } = await import("../lib/db");
 const { repriceCollections } = await import("../lib/entry-edit");
-const { accountState, todayInManila } = await import("../lib/account-rules");
+const { accountState } = await import("../lib/account-rules");
 const { and, eq, sql } = await import("drizzle-orm");
 
 const member = "PH-97483925", enrollment = "ENR-LEG-4F3C2FA919";

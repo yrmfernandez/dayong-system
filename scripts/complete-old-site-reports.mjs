@@ -60,7 +60,6 @@ const day = (value) => /^\d{4}-\d{2}-\d{2}/.test(str(value)) ? str(value).slice(
 const inMonth = (value) => { const d = day(value); return d >= FROM && d <= TO; };
 // Noon in Manila on the old-site day, so the report places it on that day.
 const noon = (date) => `${date}T04:00:00.000Z`;
-const peso = (value) => `₱${value.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function readCsv(file) {
   const text = fs.readFileSync(path.join(DIR, file), "utf8").replace(/^﻿/, "");

@@ -7,10 +7,6 @@ import { monthlyPay } from "./program-payment-limit.mjs";
  */
 export const isTrue = (value: unknown) => value === true || /^(true|yes)$/i.test(String(value ?? "").trim());
 
-/** Programs T:U cells. Anything but an explicit true is FALSE. */
-export const amountEditableCells = (data: { newSaleAmountEditable?: unknown; collectionAmountEditable?: unknown }) =>
-  [data.newSaleAmountEditable === true ? "TRUE" : "FALSE", data.collectionAmountEditable === true ? "TRUE" : "FALSE"];
-
 /** The locked New Sale amount: the registration amount, or the first month's base pay when there is no registration fee. */
 export const fixedNewSaleAmount = (program: { registrationFeeRequired: boolean; registrationAmount: number; basePay: number }) =>
   program.registrationFeeRequired ? program.registrationAmount : program.basePay;

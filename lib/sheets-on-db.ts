@@ -33,8 +33,6 @@ const HIDDEN_IN: Record<string, Set<string>> = {
 const HEADER_NAMES: Record<string, Record<string, string>> = { audit_log: { table_name: "sheet" } };
 
 export const tableOf = (title: string) => title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-const byTitle = new Map(SHEET_TITLES.map((title) => [title.toLowerCase(), title]));
-export const isDatabaseSheet = (title: string) => byTitle.has(title.trim().toLowerCase());
 
 type Column = { name: string; type: string; nullable: boolean; writable: boolean };
 type Layout = { table: string; title: string; columns: Column[] };
@@ -76,7 +74,6 @@ const rowsOf = <T,>(result: unknown): T[] => (Array.isArray(result) ? result : (
 
 type A1 = { title: string; c1: number; c2: number; r1: number; r2: number };
 const columnIndex = (letters: string) => [...letters.toUpperCase()].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0) - 1;
-export const columnLetters = (index: number) => { let name = ""; for (let value = index + 1; value > 0; value = Math.floor((value - 1) / 26)) name = String.fromCharCode(65 + (value - 1) % 26) + name; return name; };
 
 /** "'Member programs'!S5", "Collections!A:AO", "'Users'!1:1", "Roles" → sheet, columns (0-based) and rows (1-based). */
 export function parseA1(range: string): A1 {
@@ -328,24 +325,6 @@ export async function readSheetRows(title: string, where: SQL, { unformatted = t
     layout.columns.map((column) => HEADER_NAMES[layout.table]?.[column.name] ?? column.name),
     ...rows.map((row) => layout.columns.map((column) => (read.has(column.name) ? toCell(row[column.name], column, { unformatted }) : ""))),
   ];
-}
-
-/**
- * Like readSheetRows, plus each row's sheet row number (2 = first data row) in the whole tab, counted by the database,
- * so a caller that saves by position (updateCells) can read only the rows it needs. `where` may name columns unqualified
- * or as "<table>"."<column>".
- */
-export async function readSheetRowsNumbered(title: string, where: SQL) {
-  const layout = await layoutOf(title);
-  const numbered = sql`(select *, row_number() over (order by row_seq) + 1 as sheet_row_number from ${ident(layout.table)}) as ${ident(layout.table)}`;
-  const found = rowsOf<Record<string, unknown>>(await getDb().execute(sql`select ${list(layout.columns.map((column) => column.name))}, sheet_row_number from ${numbered} where ${where} order by row_seq`));
-  return {
-    rows: [
-      layout.columns.map((column) => HEADER_NAMES[layout.table]?.[column.name] ?? column.name),
-      ...found.map((row) => layout.columns.map((column) => toCell(row[column.name], column, { unformatted: true }))),
-    ],
-    rowNumbers: found.map((row) => Number(row.sheet_row_number)),
-  };
 }
 
 /**

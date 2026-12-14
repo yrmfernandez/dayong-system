@@ -41,9 +41,3 @@ export function currentEncoder() {
   return storage.getStore() ?? null;
 }
 
-export function encoderValues() {
-  const actor = getEncoder();
-  // USER_ENTERED must treat identity snapshots as literal text, never formulas/numbers.
-  return [actor.userId, actor.employeeId, actor.name].map((value) => `'${value}`)
-    .concat(actor.encodedAt);
-}

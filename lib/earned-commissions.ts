@@ -35,4 +35,3 @@ export async function getEarnedCommissions(from: string, to: string) {
   }).filter((entry) => entry.grossIncentive > 0)
     .sort((a, b) => Number(isMas(b.role)) - Number(isMas(a.role)) || b.netCommission - a.netCommission);
 }
-export type EarnedCommission = Awaited<ReturnType<typeof getEarnedCommissions>>[number];

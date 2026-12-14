@@ -65,14 +65,6 @@ export function withDayTotals<T extends { timeIn: string; timeOut: string; sched
   return { ...record, regularHours, workedHours: totalHours };
 }
 
-/*
- * JavaScript weekday numbers:
- * 0 Sunday, 1 Monday, ... 6 Saturday
- */
-export const WORKING_DAYS = [
-  1, 2, 3, 4, 5, 6,
-];
-
 export type AttendanceStatus =
   | "Present"
   | "Absent"

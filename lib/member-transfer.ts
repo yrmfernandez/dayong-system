@@ -36,7 +36,6 @@ async function enrollmentRow(enrollmentId: string) {
   return { memberId: row.member_id, memberNumber: text(row.member_number), programId: row.program_id, branch: text(row.branch), mas: text(row.mas), status: text(row.status) };
 }
 
-export type BranchMode = "keep" | "move";
 export type TransferCandidate = { employeeId: string; name: string; roles: string[]; branches: string[] };
 
 /** Active employees, with their branches (primary first), other than `exceptName` / `exceptId`. */
