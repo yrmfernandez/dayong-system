@@ -34,6 +34,13 @@ The owner asked again what to improve; the first list is all built. These come f
 | 7 | Owner checks in a browser the items marked "not checked in a browser" below (CEO dashboard dates, Months paid message, rejected batches on full forms, phone keyboard, two-branch MAS) | **Done 2026-11-10** (owner) |
 | 8 | Owner decisions: payments on an account of a member marked Deceased by hand; the 3 accounts held Forfeited by the old-system mark; converting old records to capitals | **Decided 2026-11-10** (below): Deceased blocked and left out (built); PH-20863137 reopened by the owner (now 150D; no account is held by the old-system mark any more); capitals converted on production 2026-11-10 |
 
+### Repository renamed to dayong-system (2026-12-14)
+
+- **Asked:** rename the repository from `dayong-temporary-system` to `dayong-system`, on GitHub and on the local disk.
+- **Done (code):** `package.json` and `package-lock.json` name `dayong-system`; the README diagram badge links `yrmfernandez/dayong-system`. No code uses the folder path.
+- **Done (owner, 2026-12-14):** repository renamed on GitHub; `origin` points at `https://github.com/yrmfernandez/dayong-system.git` and answers; local folder renamed to `D:\YmanData\Programming\dayong-system`; build passes from the new folder. Old error logs in `backups/` still show the old folder path; they are past records and stay as they are.
+- **To do (owner):** check that the next push still deploys on Vercel (it follows a GitHub rename on its own).
+
 ### Dead code removed; every code file formatted (2026-12-14)
 
 - **Asked:** find and remove dead code and dead logic, then lay out every code file neatly (spacing, indentation, line breaks) so it is easy to read.

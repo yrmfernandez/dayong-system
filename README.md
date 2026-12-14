@@ -1,6 +1,6 @@
 # Dayong System
 
-[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/yrmfernandez/dayong-temporary-system?utm_source=readme&utm_medium=badge)
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/yrmfernandez/dayong-system?utm_source=readme&utm_medium=badge)
 
 The Dayong System runs the company's daily operations: member enrollments (New Sales) and payments (Collections), Clearing and remittance approval, staff incentives and Fidelity, company finance and vendor bills, employees, attendance, leave and payroll, and the reports, MAM, SOA and dashboards built from those records.
 
